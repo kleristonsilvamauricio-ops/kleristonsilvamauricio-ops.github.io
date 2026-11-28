@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Escala de Plantões</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: cabeçalho fixo com mês e "quem é você"; corpo em abas; escala = uma linha por dia com 3 turnos × N vagas */
+:root{
+  --bg:#f3f5f7; --surface:#ffffff; --surface2:#e9edf1; --line:#d5dce3;
+  --ink:#16222e; --muted:#5b6b7b; --accent:#0b6e7a; --accent-ink:#ffffff;
+  --wknd:#eef1fb; --fer:#fdf1e6; --fer-ink:#9a4a07;
+  --vago:#c0262d; --vago-bg:#fdecec; --oferta:#8a5a00; --oferta-bg:#fff4d6;
+  --ok:#1f7a3a; --chip-l:90%; --chip-ink-l:24%;
+  --m:#c98a12; --t:#d0603a; --n:#4a4fb0;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f161d; --surface:#17212b; --surface2:#1f2b37; --line:#2d3b49;
+  --ink:#e4ebf1; --muted:#97a6b4; --accent:#3fb6c3; --accent-ink:#06232a;
+  --wknd:#18203a; --fer:#2c2116; --fer-ink:#f0a868;
+  --vago:#ff7b7f; --vago-bg:#3a1c1f; --oferta:#f3c55a; --oferta-bg:#33290f;
+  --ok:#6fd08f; --chip-l:26%; --chip-ink-l:88%;
+  --m:#e4ad3f; --t:#f08a63; --n:#9da2f2; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f161d; --surface:#17212b; --surface2:#1f2b37; --line:#2d3b49;
+  --ink:#e4ebf1; --muted:#97a6b4; --accent:#3fb6c3; --accent-ink:#06232a;
+  --wknd:#18203a; --fer:#2c2116; --fer-ink:#f0a868;
+  --vago:#ff7b7f; --vago-bg:#3a1c1f; --oferta:#f3c55a; --oferta-bg:#33290f;
+  --ok:#6fd08f; --chip-l:26%; --chip-ink-l:88%;
+  --m:#e4ad3f; --t:#f08a63; --n:#9da2f2; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--f-body);padding-bottom:env(safe-area-inset-bottom,0px)}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding-left:max(14px,env(safe-area-inset-left,0px));padding-right:max(14px,env(safe-area-inset-right,0px))}
+header{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding-block:10px}
+.brand{display:flex;flex-direction:column;min-width:0;flex:1 1 220px}
+.brand small{color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.brand h1{margin:0;font-size:19px;line-height:1.2;text-wrap:balance}
+.month{display:flex;align-items:center;gap:4px}
+.month b{min-width:150px;text-align:center;font-size:17px;text-transform:capitalize}
+.iconbtn{border:1px solid var(--line);background:var(--surface);border-radius:8px;width:36px;height:36px;font-size:18px;line-height:1}
+.who{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.who select{max-width:200px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.who.need select{border-color:var(--vago);box-shadow:0 0 0 3px var(--vago-bg)}
+nav.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+nav.tabs button{border:0;background:none;padding:9px 12px;border-bottom:3px solid transparent;color:var(--muted);font-weight:600;white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--vago);color:#fff;font-size:11px;line-height:18px;text-align:center;margin-left:4px}
+main{padding-block:14px 60px}
+.summary{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.pill{display:flex;align-items:baseline;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px}
+.pill b{font-family:var(--f-mono);font-size:14px;font-variant-numeric:tabular-nums}
+.pill.bad b{color:var(--vago)} .pill.warn b{color:var(--oferta)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin:0 0 10px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid var(--line)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.toolbar label{display:inline-flex;gap:6px;align-items:center;font-size:13px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px;font-weight:600;font-size:14px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--vago)}
+.btn.small{padding:4px 9px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+
+/* grade */
+.grid{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.row.head{border-radius:12px 12px 0 0}
+.row{display:grid;grid-template-columns:64px repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}
+.row.head{border-top:0;background:var(--surface2);position:sticky;top:var(--hh,0px);z-index:5}
+.row.head div{padding:7px 8px;font-size:12px;font-weight:600}
+.row.head .tn{display:flex;flex-direction:column;border-left:1px solid var(--line)}
+.row.head .tn span{font-family:var(--f-mono);font-size:11px;color:var(--muted);font-weight:500}
+.tn.M{box-shadow:inset 0 3px 0 var(--m)} .tn.T{box-shadow:inset 0 3px 0 var(--t)} .tn.N{box-shadow:inset 0 3px 0 var(--n)}
+.row.wknd{background:var(--wknd)} .row.fer{background:var(--fer)}
+.row.today .dl b{color:var(--accent)}
+.row.past{opacity:.62}
+.dl{padding:6px 8px;display:flex;flex-direction:column;justify-content:center;line-height:1.15}
+.dl b{font-family:var(--f-mono);font-size:17px;font-variant-numeric:tabular-nums}
+.dl span{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.dl em{font-style:normal;font-size:10px;color:var(--fer-ink);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.cell{border-left:1px solid var(--line);padding:4px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.slot{display:flex;align-items:center;gap:4px;width:100%;min-height:28px;border:1px solid transparent;border-radius:6px;padding:3px 6px;text-align:left;
+  font:600 13px/1.15 var(--f-cond);background:hsl(var(--h,200) 45% var(--chip-l));color:hsl(var(--h,200) 55% var(--chip-ink-l));min-width:0}
+.slot .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.slot .fx{font-size:10px;opacity:.7}
+.slot.vago{background:var(--vago-bg);color:var(--vago);border:1px dashed var(--vago);justify-content:center}
+.slot.oferta{background:var(--oferta-bg);color:var(--oferta);border:1px dashed var(--oferta)}
+.slot.mine{border:2px solid var(--ink)}
+.slot.dim{opacity:.28}
+.slot.alert{box-shadow:0 0 0 2px var(--vago)}
+.slot:hover{filter:brightness(.96)}
+
+/* cartões e listas */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.card h2{margin:0 0 4px;font-size:16px}
+.card p.sub{margin:0 0 12px;color:var(--muted);font-size:13px;max-width:70ch}
+.list{display:flex;flex-direction:column}
+.li{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.li:first-child{border-top:0}
+.li .grow{flex:1 1 220px;min-width:0}
+.li .meta{font-size:12px;color:var(--muted)}
+.empty{color:var(--muted);font-size:14px;padding:6px 0}
+.tblwrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-top:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:12px;color:var(--muted);font-weight:600;border-top:0}
+td.n{font-family:var(--f-mono);text-align:right;font-variant-numeric:tabular-nums}
+th.n{text-align:right}
+tfoot td{font-weight:700}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:hsl(var(--h) 55% 50%);margin-right:6px;vertical-align:middle}
+.warnline{color:var(--vago);font-size:13px}
+.form{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.form label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.form input,.form select,.sheet select{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);min-width:0}
+.shiftcfg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.shiftcfg fieldset{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;gap:8px;flex-wrap:wrap}
+.shiftcfg legend{font-weight:600;font-size:13px}
+.linkbox{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.linkbox code{font-family:var(--f-mono);font-size:13px;background:var(--surface2);padding:6px 9px;border-radius:6px;word-break:break-all;user-select:all}
+
+/* folha de ações */
+dialog{border:0;padding:0;border-radius:14px;max-width:min(520px,calc(100vw - 24px));width:100%;background:var(--surface);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,20,30,.45)}
+.sheet{padding:16px 18px 18px;display:flex;flex-direction:column;gap:12px;max-height:85vh;overflow:auto}
+.sheet h3{margin:0;font-size:17px}
+.sheet .when{color:var(--muted);font-size:13px;margin-top:2px}
+.sheet .now{font-size:15px}
+.sheet .acts{display:flex;flex-direction:column;gap:8px}
+.sheet .acts .btn{text-align:left;padding:10px 12px}
+.sheet .sec{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.sheet .sec h4{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.pick{display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto}
+.pick button{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px;font-size:14px}
+.pick button:hover{background:var(--surface2)}
+.note{font-size:13px;color:var(--muted)}
+.alertbox{background:var(--vago-bg);color:var(--vago);border-radius:8px;padding:8px 10px;font-size:13px}
+.x{position:absolute;right:10px;top:10px;border:0;background:none;font-size:22px;color:var(--muted)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:99;max-width:calc(100vw - 32px);box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.status{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+.status.on i{background:var(--ok)}
+@media (max-width:560px){
+  .row{grid-template-columns:44px repeat(3,minmax(0,1fr))}
+  .dl{padding:4px}
+  .dl b{font-size:15px}
+  .dl em{display:none}
+  .cell{padding:3px 2px}
+  .slot{font-size:12px;padding:3px 4px;min-height:26px}
+  .slot .fx{display:none}
+  .month b{min-width:120px;font-size:15px}
+}
+@media print{
+  header nav,.toolbar,.who,.iconbtn,.summary,.legend,#toast,.status{display:none!important}
+  header{position:static}
+  body{background:#fff;color:#000}
+  .row.head{position:static}
+  .slot{border:1px solid #999!important;background:#fff!important;color:#000!important}
+  .row{break-inside:avoid}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header id="hdr">
+  <div class="wrap">
+    <div class="top">
+      <div class="brand"><small id="modoLbl">Escala médica</small><h1 id="setorNome">Escala de Plantões</h1></div>
+      <div class="month">
+        <button class="iconbtn" id="prev" aria-label="Mês anterior">‹</button>
+        <b id="mesLbl">—</b>
+        <button class="iconbtn" id="next" aria-label="Próximo mês">›</button>
+      </div>
+      <label class="who" id="whoWrap">Você é
+        <select id="eu"><option value="">— escolha seu nome —</option></select>
+      </label>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="escala" aria-selected="true">Escala</button>
+      <button role="tab" data-tab="vagas">Vagas abertas <span class="badge" id="bVagas" hidden></span></button>
+      <button role="tab" data-tab="horas">Horas</button>
+      <button role="tab" data-tab="trocas">Trocas <span class="badge" id="bTrocas" hidden></span></button>
+      <button role="tab" data-tab="historico">Histórico</button>
+      <button role="tab" data-tab="coord" id="tabCoord" hidden>Coordenação</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="p-escala">
+    <div class="summary" id="resumo"></div>
+    <div class="toolbar">
+      <label><input type="checkbox" id="soMeus"> Destacar só meus plantões</label>
+      <button class="btn small" id="copiarTxt">Copiar escala (WhatsApp)</button>
+      <button class="btn small" id="baixarCsv">Baixar planilha (CSV)</button>
+      <button class="btn small" id="imprimir">Imprimir</button>
+      <span class="status" id="status"><i></i><span>conectando…</span></span>
+    </div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--wknd)"></i>Fim de semana</span>
+      <span><i class="sw" style="background:var(--fer)"></i>Feriado</span>
+      <span><i class="sw" style="background:var(--vago-bg);border-color:var(--vago)"></i>Vago</span>
+      <span><i class="sw" style="background:var(--oferta-bg);border-color:var(--oferta)"></i>Oferecido para repasse</span>
+      <span>↻ repete todo mês</span>
+      <span>Toque num plantão para assumir, trocar ou oferecer.</span>
+    </div>
+    <div class="grid" id="grade"><div class="empty" style="padding:16px">Carregando a escala…</div></div>
+  </section>
+
+  <section id="p-vagas" hidden></section>
+  <section id="p-horas" hidden></section>
+  <section id="p-trocas" hidden></section>
+  <section id="p-historico" hidden></section>
+  <section id="p-coord" hidden></section>
+</main>
+
+<dialog id="dlg"><div style="position:relative"><button class="x" id="dlgX" aria-label="Fechar">×</button><div class="sheet" id="sheet"></div></div></dialog>
+<div id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+"use strict";
+const SUPA_URL = "https://fgezdsccrqirhhdqgaom.supabase.co";
+const SUPA_KEY = "sb_publishable_v25dgWOsG-b2pK2vrA_nGQ_y6mjB1wz";
+const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
+
+const TURNOS = ["M","T","N"];
+const DOW = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
+const DOWC = ["dom","seg","ter","qua","qui","sex","sáb"];
+const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+
+const S = {
+  coord: location.hash === "#coordenacao",
+  ano: 0, mes: 0, // mes 0-11
+  cfg: null, medicos: [], med: {}, fixos: [], plant: {}, trocas: [], log: [],
+  eu: "", tab: "escala", carregado: false
+};
+try { S.eu = localStorage.getItem("escala_eu") || ""; } catch(e) {}
+{ const h = new Date(); S.ano = h.getFullYear(); S.mes = h.getMonth(); }
+
+/* ---------- utilidades ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2,"0");
+const iso = (y,m,d) => `${y}-${pad(m+1)}-${pad(d)}`;
+const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const isoD = dt => iso(dt.getFullYear(), dt.getMonth(), dt.getDate());
+const addDias = (s, n) => { const d = parse(s); d.setDate(d.getDate()+n); return isoD(d); };
+const diasNoMes = (y,m) => new Date(y, m+1, 0).getDate();
+const nth = s => Math.ceil(parse(s).getDate()/7);
+const dowOf = s => parse(s).getDay();
+const hojeIso = () => isoD(new Date());
+const fmtBR = s => { const d = parse(s); return `${pad(d.getDate())}/${pad(d.getMonth()+1)}`; };
+const ORD = ["","1ª","2ª","3ª","4ª","5ª"];
+function regraTxt(s){ const dw = dowOf(s), n = nth(s); return (dw===0||dw===6) ? `todo ${n}º ${DOW[dw]} do mês` : `toda ${n}ª ${DOW[dw]} do mês`; }
+function nomeCurto(id){ const m = S.med[id]; if(!m) return "?"; const p = m.nome.trim().split(/\s+/); const tit = /^dra?\.?$/i.test(p[0]) ? p.shift()+" " : ""; return tit + (p.length > 1 ? `${p[0]} ${p[p.length-1][0]}.` : p[0]); }
+function nome(id){ return S.med[id]?.nome || "—"; }
+function hue(id){ let h = 0; for (const c of String(id)) h = (h*31 + c.charCodeAt(0)) % 360; return h; }
+function toast(msg){ const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(()=>t.hidden = true, 3500); }
+function por(){ return S.coord ? `Coordenação${S.eu ? " ("+nome(S.eu)+")" : ""}` : (S.eu ? nome(S.eu) : "Anônimo"); }
+
+function turno(t){ return S.cfg.turnos[t]; }
+function horasTurno(t){
+  const c = turno(t); if (c.horas) return Number(c.horas);
+  const [a,b] = [c.inicio, c.fim].map(x => { const [h,m] = x.split(":").map(Number); return h*60+m; });
+  return ((b - a + 1440) % 1440 || 1440) / 60;
+}
+function vagas(){ return Math.max(1, Math.min(6, Number(S.cfg.vagas) || 2)); }
+
+/* feriados nacionais (Brasil) + locais da configuração */
+function pascoa(y){ const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1; return new Date(y,mo-1,da); }
+const _ferCache = {};
+function feriados(y){
+  if (_ferCache[y]) return _ferCache[y];
+  const f = {};
+  const fix = [["01-01","Confraternização Universal"],["04-21","Tiradentes"],["05-01","Dia do Trabalho"],["09-07","Independência"],["10-12","N. Sra. Aparecida"],["11-02","Finados"],["11-15","Proclamação da República"],["11-20","Consciência Negra"],["12-25","Natal"]];
+  fix.forEach(([md,n]) => f[`${y}-${md}`] = n);
+  const p = isoD(pascoa(y));
+  f[addDias(p,-48)] = "Carnaval"; f[addDias(p,-47)] = "Carnaval"; f[addDias(p,-2)] = "Sexta-feira Santa"; f[addDias(p,60)] = "Corpus Christi";
+  return _ferCache[y] = f;
+}
+function feriado(s){ const loc = (S.cfg.feriados||[]).find(x => x.data === s); return loc ? loc.nome : feriados(+s.slice(0,4))[s] || null; }
+
+/* quem está no plantão: registro do mês > regra fixa vigente > vago */
+function k(d,t,v){ return `${d}|${t}|${v}`; }
+function fixoDe(d,t,v){
+  const dw = dowOf(d), n = nth(d);
+  let best = null;
+  for (const f of S.fixos) if (f.dow===dw && f.nth===n && f.turno===t && f.vaga===v && f.inicio<=d && (!f.fim || f.fim>=d) && (!best || f.inicio>best.inicio)) best = f;
+  return best;
+}
+function efetivo(d,t,v){
+  const p = S.plant[k(d,t,v)];
+  const fx = fixoDe(d,t,v);
+  if (p) return { medico: p.medico_id, ofertado: p.ofertado, fixo: fx && fx.medico_id === p.medico_id ? fx : null, porQuem: p.atualizado_por };
+  return { medico: fx ? fx.medico_id : null, ofertado: false, fixo: fx };
+}
+function diasMes(){ const n = diasNoMes(S.ano,S.mes); return Array.from({length:n}, (_,i) => iso(S.ano,S.mes,i+1)); }
+
+/* jornadas contínuas (M→T→N→M do dia seguinte) acima de 24h */
+function jornadas(){
+  const dias = diasMes(); const seq = [];
+  dias.forEach(d => TURNOS.forEach(t => seq.push({d,t})));
+  const res = {}; // medico -> lista de {inicio, horas}
+  const ativos = {}; // medico -> {inicio,horas, slots}
+  seq.forEach(({d,t}, i) => {
+    const presentes = new Set();
+    for (let v=1; v<=vagas(); v++){ const e = efetivo(d,t,v); if (e.medico) presentes.add(e.medico); }
+    for (const m of Object.keys(ativos)) if (!presentes.has(m)) { fecha(m); }
+    presentes.forEach(m => { if (!ativos[m]) ativos[m] = {d,t,horas:0,slots:[]}; ativos[m].horas += horasTurno(t); ativos[m].slots.push(k(d,t,"")); });
+  });
+  Object.keys(ativos).forEach(fecha);
+  function fecha(m){ const a = ativos[m]; if (a.horas > 24) (res[m] ||= []).push(a); delete ativos[m]; }
+  return res;
+}
+function conflitos(med, d, t, vIgnora){
+  const out = [];
+  for (let v=1; v<=vagas(); v++) if (v!==vIgnora && efetivo(d,t,v).medico === med) out.push(`já está neste mesmo turno (vaga ${v})`);
+  // simula e mede jornada contínua
+  let h = horasTurno(t);
+  const ant = (dd,tt) => { const i = TURNOS.indexOf(tt); return i>0 ? [dd, TURNOS[i-1]] : [addDias(dd,-1), "N"]; };
+  const prox = (dd,tt) => { const i = TURNOS.indexOf(tt); return i<2 ? [dd, TURNOS[i+1]] : [addDias(dd,1), "M"]; };
+  const tem = (dd,tt) => { for (let v=1; v<=vagas(); v++) if (efetivo(dd,tt,v).medico === med) return true; return false; };
+  let [a,b] = ant(d,t); while (tem(a,b)) { h += horasTurno(b); [a,b] = ant(a,b); }
+  [a,b] = prox(d,t); while (tem(a,b)) { h += horasTurno(b); [a,b] = prox(a,b); }
+  if (h > 24) out.push(`ficaria ${h}h seguidas de plantão`);
+  return out;
+}
+
+/* ---------- dados ---------- */
+let carregando = null;
+async function carregar(){
+  if (carregando) { carregando.again = true; return; }
+  carregando = {};
+  try {
+    const ini = iso(S.ano,S.mes,1), fim = addDias(iso(S.ano,S.mes,diasNoMes(S.ano,S.mes)), 1), iniPrev = addDias(ini,-1);
+    const [c, m, f, p, t, l] = await Promise.all([
+      sb.from("escala_config").select("dados").eq("id",1).single(),
+      sb.from("escala_medicos").select("*").order("nome"),
+      sb.from("escala_fixos").select("*"),
+      sb.from("escala_plantoes").select("*").gte("data", iniPrev).lte("data", fim),
+      sb.from("escala_trocas").select("*").eq("status","pendente").order("criado_em"),
+      sb.from("escala_log").select("*").order("em",{ascending:false}).limit(150)
+    ]);
+    const err = [c,m,f,p,t,l].find(r => r.error);
+    if (err) throw err.error;
+    S.cfg = c.data.dados; S.medicos = m.data; S.med = Object.fromEntries(m.data.map(x => [x.id, x]));
+    S.fixos = f.data; S.plant = Object.fromEntries(p.data.map(x => [k(x.data,x.turno,x.vaga), x]));
+    S.trocas = t.data; S.log = l.data; S.carregado = true;
+    render();
+  } catch(e) {
+    console.error(e); $("grade").innerHTML = `<div class="empty" style="padding:16px">Não foi possível carregar a escala. Verifique a internet e recarregue a página.</div>`;
+  } finally {
+    const again = carregando.again; carregando = null; if (again) carregar();
+  }
+}
+async function rpc(fn, args, ok){
+  const { error } = await sb.rpc(fn, args);
+  if (error) { toast(error.message.replace(/^CONFLITO:\s*/,"")); await carregar(); return false; }
+  if (ok) toast(ok);
+  await carregar(); return true;
+}
+let rtTimer;
+function tempoReal(){
+  const ch = sb.channel("escala");
+  ["escala_config","escala_medicos","escala_fixos","escala_plantoes","escala_trocas"].forEach(tb =>
+    ch.on("postgres_changes", {event:"*", schema:"public", table:tb}, () => { clearTimeout(rtTimer); rtTimer = setTimeout(carregar, 400); }));
+  ch.subscribe(st => { const el = $("status"); const on = st === "SUBSCRIBED"; el.classList.toggle("on", on); el.lastElementChild.textContent = on ? "ao vivo" : "reconectando…"; });
+}
+
+/* ---------- render ---------- */
+function render(){
+  if (!S.carregado) return;
+  $("setorNome").textContent = S.cfg.setor || "Escala de Plantões";
+  document.title = S.cfg.setor || "Escala de Plantões";
+  $("modoLbl").textContent = S.coord ? "Modo coordenação" : "Escala médica";
+  $("mesLbl").textContent = `${MESES[S.mes]} ${S.ano}`;
+  $("tabCoord").hidden = !S.coord;
+  // seletor "você é"
+  const sel = $("eu"); const atv = S.medicos.filter(m => m.ativo);
+  sel.innerHTML = `<option value="">— escolha seu nome —</option>` + atv.map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join("");
+  if (S.eu && !S.med[S.eu]) S.eu = "";
+  sel.value = S.eu; $("whoWrap").classList.toggle("need", !S.eu && !S.coord);
+  renderEscala(); renderVagas(); renderHoras(); renderTrocas(); renderHist(); if (S.coord) renderCoord();
+  const hh = $("hdr").offsetHeight; document.documentElement.style.setProperty("--hh", hh + "px");
+}
+
+function statsMes(){
+  const vag = [], ofe = [], horas = {};
+  const hoje = hojeIso();
+  diasMes().forEach(d => TURNOS.forEach(t => { for (let v=1; v<=vagas(); v++){
+    const e = efetivo(d,t,v);
+    if (!e.medico) vag.push({d,t,v}); else { if (e.ofertado) ofe.push({d,t,v,m:e.medico});
+      const h = horas[e.medico] ||= {total:0, n:0, M:0, T:0, N:0, fds:0, fer:0};
+      const ht = horasTurno(t); h.total += ht; h.n++; h[t]++;
+      const dw = dowOf(d); if (dw===0 || dw===6) h.fds++; if (feriado(d)) h.fer++; }
+  }}));
+  return {vag, ofe, horas, futVag: vag.filter(x => x.d >= hoje)};
+}
+
+function renderEscala(){
+  const st = statsMes(); const hoje = hojeIso();
+  const totalSlots = diasMes().length * 3 * vagas();
+  const hMeu = S.eu && st.horas[S.eu] ? st.horas[S.eu].total : 0;
+  $("resumo").innerHTML = `
+    <span class="pill ${st.vag.length ? "bad":""}"><b>${st.vag.length}</b> plantões vagos</span>
+    <span class="pill ${st.ofe.length ? "warn":""}"><b>${st.ofe.length}</b> oferecidos para repasse</span>
+    <span class="pill"><b>${Math.round((totalSlots-st.vag.length)/totalSlots*100)}%</b> preenchida</span>
+    ${S.eu ? `<span class="pill"><b>${hMeu}h</b> suas neste mês</span>` : ""}`;
+  const bV = $("bVagas"); bV.textContent = st.futVag.length + st.ofe.length; bV.hidden = !(st.futVag.length + st.ofe.length);
+  const minhasTrocas = S.trocas.filter(t => t.para_medico === S.eu || S.coord).length;
+  const bT = $("bTrocas"); bT.textContent = minhasTrocas; bT.hidden = !minhasTrocas;
+
+  const jor = jornadas(); const alertSet = new Set();
+  Object.entries(jor).forEach(([m, l]) => l.forEach(j => j.slots.forEach(s => alertSet.add(s + m))));
+  const so = $("soMeus").checked && S.eu;
+  let h = `<div class="row head"><div>Dia</div>` + TURNOS.map(t => { const c = turno(t); return `<div class="tn ${t}">${esc(c.nome)}<span>${esc(c.inicio)}–${esc(c.fim)} · ${horasTurno(t)}h</span></div>`; }).join("") + `</div>`;
+  diasMes().forEach(d => {
+    const dw = dowOf(d), fer = feriado(d);
+    const cls = ["row", (dw===0||dw===6) ? "wknd":"", fer ? "fer":"", d===hoje ? "today":"", d<hoje ? "past":""].join(" ");
+    h += `<div class="${cls}"><div class="dl"><b>${pad(parse(d).getDate())}</b><span>${DOWC[dw]}</span>${fer ? `<em title="${esc(fer)}">${esc(fer)}</em>`:""}</div>`;
+    TURNOS.forEach(t => {
+      h += `<div class="cell">`;
+      for (let v=1; v<=vagas(); v++){
+        const e = efetivo(d,t,v);
+        if (!e.medico) { h += `<button class="slot vago ${so?"dim":""}" data-s="${d}|${t}|${v}" aria-label="${fmtBR(d)} ${esc(turno(t).nome)}: vago">VAGO</button>`; continue; }
+        const c = ["slot", e.ofertado ? "oferta":"", e.medico===S.eu ? "mine":"", so && e.medico!==S.eu ? "dim":"", alertSet.has(k(d,t,"")+e.medico) ? "alert":""].join(" ");
+        h += `<button class="${c}" style="--h:${hue(e.medico)}" data-s="${d}|${t}|${v}" title="${esc(nome(e.medico))}${e.fixo?" — fixo, "+esc(regraTxt(d)):""}${e.ofertado?" — oferecido para repasse":""}"><span class="nm">${esc(nomeCurto(e.medico))}</span>${e.ofertado?"<span>⇄</span>":""}${e.fixo?'<span class="fx">↻</span>':""}</button>`;
+      }
+      h += `</div>`;
+    });
+    h += `</div>`;
+  });
+  $("grade").innerHTML = h;
+}
+
+function slotTxt(d,t,v){ return `${DOWC[dowOf(d)]} ${fmtBR(d)} · ${turno(t).nome}${vagas()>1 ? " · vaga "+v : ""}`; }
+
+function renderVagas(){
+  const st = statsMes();
+  const lin = (x, extra) => `<div class="li"><div class="grow"><b>${esc(slotTxt(x.d,x.t,x.v))}</b> <span class="meta">${esc(turno(x.t).inicio)}–${esc(turno(x.t).fim)} · ${horasTurno(x.t)}h${feriado(x.d)?" · "+esc(feriado(x.d)):""}${extra||""}</span></div><button class="btn small primary" data-s="${x.d}|${x.t}|${x.v}">Ver / assumir</button></div>`;
+  $("p-vagas").innerHTML = `
+    <div class="card"><h2>Oferecidos para repasse</h2><p class="sub">Um colega não pode cumprir e está passando o plantão. Basta tocar e assumir.</p>
+      <div class="list">${st.ofe.filter(x=>x.d>=hojeIso()).map(x => lin(x, " · de "+esc(nome(x.m)))).join("") || `<div class="empty">Nenhum plantão oferecido agora.</div>`}</div></div>
+    <div class="card"><h2>Plantões vagos em ${MESES[S.mes]}</h2><p class="sub">Escolha o seu nome no topo e toque em um buraco da escala para ficar com ele. O registro é imediato e todos veem na hora.</p>
+      <div class="list">${st.futVag.map(x => lin(x)).join("") || `<div class="empty">Nenhum buraco na escala deste mês.</div>`}</div></div>`;
+}
+
+function renderHoras(){
+  const st = statsMes(); const jor = jornadas();
+  const ids = Object.keys(st.horas).sort((a,b) => st.horas[b].total - st.horas[a].total);
+  const tot = ids.reduce((a,i) => { const h = st.horas[i]; ["total","n","M","T","N","fds","fer"].forEach(x => a[x]+=h[x]); return a; }, {total:0,n:0,M:0,T:0,N:0,fds:0,fer:0});
+  const tn = t => esc(turno(t).nome);
+  const media = ids.length ? tot.total/ids.length : 0;
+  $("p-horas").innerHTML = `<div class="card"><h2>Horas de ${MESES[S.mes]} ${S.ano}</h2>
+    <p class="sub">Soma automática pelas horas de cada turno. Média por médico: <b>${media.toFixed(1)}h</b>. Plantões vagos não entram na soma (${st.vag.length} vagos = ${st.vag.reduce((a,x)=>a+horasTurno(x.t),0)}h descobertas).</p>
+    <div class="tblwrap"><table><thead><tr><th>Médico</th><th class="n">Plantões</th><th class="n">${tn("M")}</th><th class="n">${tn("T")}</th><th class="n">${tn("N")}</th><th class="n">Fim de semana</th><th class="n">Feriado</th><th class="n">Horas</th></tr></thead>
+    <tbody>${ids.map(i => { const h = st.horas[i]; return `<tr><td><span class="dot" style="--h:${hue(i)}"></span>${esc(nome(i))}${jor[i] ? ` <span class="warnline" title="Jornada contínua acima de 24h">⚠ ${jor[i].map(j=>j.horas+"h seguidas em "+fmtBR(j.d)).join(", ")}</span>`:""}</td><td class="n">${h.n}</td><td class="n">${h.M}</td><td class="n">${h.T}</td><td class="n">${h.N}</td><td class="n">${h.fds}</td><td class="n">${h.fer}</td><td class="n"><b>${h.total}h</b></td></tr>`; }).join("") || `<tr><td colspan="8" class="empty">Ninguém escalado neste mês ainda.</td></tr>`}</tbody>
+    <tfoot><tr><td>Total</td><td class="n">${tot.n}</td><td class="n">${tot.M}</td><td class="n">${tot.T}</td><td class="n">${tot.N}</td><td class="n">${tot.fds}</td><td class="n">${tot.fer}</td><td class="n">${tot.total}h</td></tr></tfoot></table></div></div>`;
+}
+
+function renderTrocas(){
+  const linha = t => {
+    const pode = S.coord || t.para_medico === S.eu, meu = t.de_medico === S.eu;
+    return `<div class="li"><div class="grow"><b>${esc(nome(t.de_medico))}</b> quer trocar com <b>${esc(nome(t.para_medico))}</b>
+      <div class="meta">${esc(nome(t.de_medico))} dá: ${esc(slotTxt(t.a_data,t.a_turno,t.a_vaga))} &nbsp;⇄&nbsp; recebe: ${esc(slotTxt(t.b_data,t.b_turno,t.b_vaga))}</div></div>
+      ${pode ? `<button class="btn small primary" data-troca="${t.id}" data-st="aceita">Aceitar troca</button><button class="btn small" data-troca="${t.id}" data-st="recusada">Recusar</button>`:""}
+      ${meu ? `<button class="btn small" data-troca="${t.id}" data-st="cancelada">Cancelar pedido</button>`:""}</div>`;
+  };
+  const meus = S.trocas.filter(t => t.para_medico === S.eu), outros = S.trocas.filter(t => t.para_medico !== S.eu);
+  $("p-trocas").innerHTML = `<div class="card"><h2>Pedidos de troca para você</h2><p class="sub">Ao aceitar, os dois plantões são trocados na escala na mesma hora.</p>
+    <div class="list">${S.eu ? (meus.map(linha).join("") || `<div class="empty">Nenhum pedido para você.</div>`) : `<div class="empty">Escolha seu nome no topo para ver seus pedidos.</div>`}</div></div>
+    <div class="card"><h2>Outros pedidos em aberto</h2><div class="list">${outros.map(linha).join("") || `<div class="empty">Nenhum.</div>`}</div></div>
+    <div class="card"><h2>Como trocar</h2><p class="sub">Na escala, toque no plantão do colega que você quer, escolha qual plantão seu dá em troca, e ele recebe o pedido aqui. Se só quer passar o plantão adiante, toque no seu plantão e escolha "Oferecer para repasse": quem assumir primeiro fica com ele.</p></div>`;
+}
+
+function renderHist(){
+  const nm = id => id ? esc(nome(id)) : "vago";
+  $("p-historico").innerHTML = `<div class="card"><h2>Histórico de alterações</h2><p class="sub">Tudo que muda na escala fica registrado aqui, com data, hora e quem fez.</p>
+    <div class="list">${S.log.map(l => { const dt = new Date(l.em); return `<div class="li"><div class="grow"><b>${esc(l.por||"—")}</b> ${esc(l.acao)}${l.data ? ` · ${esc(slotTxt(l.data,l.turno,l.vaga))}`:""}${l.data && (l.antes||l.depois) ? ` · ${nm(l.antes)} → ${nm(l.depois)}`:""}${l.detalhe?` · ${esc(l.detalhe)}`:""}
+      <div class="meta">${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</div></div></div>`; }).join("") || `<div class="empty">Sem alterações ainda.</div>`}</div></div>`;
+}
+
+function renderCoord(){
+  const cfg = S.cfg; const link = location.href.split("#")[0];
+  const fixosAtivos = S.fixos.filter(f => !f.fim || f.fim >= iso(S.ano,S.mes,1));
+  $("p-coord").innerHTML = `
+  <div class="card"><h2>Link para os médicos</h2><p class="sub">Envie este link no grupo. Cada médico escolhe o próprio nome e já pode assumir vagas, oferecer e trocar plantões. Este endereço com <code>#coordenacao</code> no final é só seu: não compartilhe.</p>
+    <div class="linkbox"><code id="lnk">${esc(link)}</code><button class="btn small primary" id="copiaLink">Copiar link</button></div></div>
+
+  <div class="card"><h2>Médicos da equipe</h2><p class="sub">Desativar um médico mantém o histórico e remove as regras fixas dele a partir deste mês.</p>
+    <form class="form" id="fMed"><label>Nome<input id="mNome" required maxlength="80" placeholder="Dra. Ana Souza"></label><label>CRM<input id="mCrm" maxlength="20"></label><label>Telefone<input id="mTel" maxlength="20"></label><button class="btn primary">Adicionar</button></form>
+    <div class="list" style="margin-top:10px">${S.medicos.map(m => `<div class="li"><div class="grow"><span class="dot" style="--h:${hue(m.id)}"></span><b>${esc(m.nome)}</b> <span class="meta">${esc(m.crm||"")} ${esc(m.telefone||"")} ${m.ativo?"":"· inativo"}</span></div>
+      <button class="btn small" data-ed="${m.id}">Editar</button><button class="btn small ${m.ativo?"danger":""}" data-at="${m.id}">${m.ativo?"Desativar":"Reativar"}</button></div>`).join("") || `<div class="empty">Cadastre o primeiro médico acima.</div>`}</div></div>
+
+  <div class="card"><h2>Plantões fixos (repetem todo mês)</h2><p class="sub">Para criar: na escala, toque no plantão, escolha o médico e marque "Repetir todo mês". A regra segue a posição na semana (ex.: 1ª segunda-feira), não a data.</p>
+    <div class="list">${fixosAtivos.sort((a,b)=>a.dow-b.dow||a.nth-b.nth||TURNOS.indexOf(a.turno)-TURNOS.indexOf(b.turno)).map(f => `<div class="li"><div class="grow"><span class="dot" style="--h:${hue(f.medico_id)}"></span><b>${esc(nome(f.medico_id))}</b> · ${ORD[f.nth]} ${DOW[f.dow]} · ${esc(turno(f.turno).nome)}${vagas()>1?" · vaga "+f.vaga:""}<div class="meta">desde ${fmtBR(f.inicio)}/${f.inicio.slice(0,4)}${f.fim?" até "+fmtBR(f.fim):""}</div></div><button class="btn small danger" data-rmfx="${f.id}">Encerrar a partir de ${MESES[S.mes]}</button></div>`).join("") || `<div class="empty">Nenhum plantão fixo ainda.</div>`}</div></div>
+
+  <div class="card"><h2>Turnos e vagas</h2><p class="sub">As horas de cada turno são usadas na soma de horas.</p>
+    <form id="fCfg"><div class="form" style="margin-bottom:10px"><label>Nome do setor<input id="cSetor" value="${esc(cfg.setor||"")}" maxlength="80"></label><label>Plantonistas por turno<select id="cVagas">${[1,2,3,4].map(n=>`<option ${n==vagas()?"selected":""}>${n}</option>`).join("")}</select></label></div>
+    <div class="shiftcfg">${TURNOS.map(t => `<fieldset class="form"><legend>${esc(turno(t).nome)}</legend><label>Início<input type="time" id="c${t}i" value="${esc(turno(t).inicio)}"></label><label>Fim<input type="time" id="c${t}f" value="${esc(turno(t).fim)}"></label><label>Horas<input type="number" id="c${t}h" min="1" max="24" step="0.5" value="${horasTurno(t)}" style="width:70px"></label></fieldset>`).join("")}</div>
+    <div style="margin-top:10px"><button class="btn primary">Salvar turnos</button></div></form></div>
+
+  <div class="card"><h2>Feriados locais e pontos facultativos</h2><p class="sub">Os feriados nacionais já são marcados automaticamente. Adicione os do seu município ou estado.</p>
+    <form class="form" id="fFer"><label>Data<input type="date" id="fData" required></label><label>Nome<input id="fNome" required maxlength="40" placeholder="Aniversário da cidade"></label><button class="btn primary">Adicionar</button></form>
+    <div class="list" style="margin-top:10px">${(cfg.feriados||[]).slice().sort((a,b)=>a.data<b.data?-1:1).map((f,i) => `<div class="li"><div class="grow"><b>${fmtBR(f.data)}/${f.data.slice(0,4)}</b> ${esc(f.nome)}</div><button class="btn small danger" data-rmfer="${esc(f.data)}">Remover</button></div>`).join("") || `<div class="empty">Nenhum feriado local.</div>`}</div></div>`;
+}
+
+/* ---------- folha de ações de um plantão ---------- */
+function abrir(d,t,v){
+  const e = efetivo(d,t,v); const eu = S.eu; const futuro = d >= hojeIso();
+  const c = turno(t);
+  let h = `<div><h3>${esc(c.nome)} · ${DOW[dowOf(d)]}, ${fmtBR(d)}</h3><div class="when">${esc(c.inicio)}–${esc(c.fim)} · ${horasTurno(t)}h${vagas()>1?" · vaga "+v:""}${feriado(d)?" · "+esc(feriado(d)):""}</div></div>
+    <div class="now">${e.medico ? `Escalado: <b>${esc(nome(e.medico))}</b>${e.ofertado?" · <b style='color:var(--oferta)'>oferecido para repasse</b>":""}` : `<b style="color:var(--vago)">Plantão vago</b>`}
+    ${e.fixo ? `<div class="note">↻ Fixo: ${esc(regraTxt(d))}</div>`:""}</div>`;
+  if (!eu && !S.coord) {
+    h += `<div class="alertbox">Primeiro escolha o seu nome:</div><select id="euSheet"><option value="">— escolha —</option>${S.medicos.filter(m=>m.ativo).map(m=>`<option value="${m.id}">${esc(m.nome)}</option>`).join("")}</select>`;
+  }
+  const acts = [];
+  if (!futuro && !S.coord) acts.push(`<div class="note">Este plantão já passou. Somente a coordenação pode alterar.</div>`);
+  else if (eu) {
+    const avisos = (!e.medico || e.ofertado) && e.medico !== eu ? conflitos(eu,d,t,v) : [];
+    if (avisos.length) acts.push(`<div class="alertbox">Atenção: você ${avisos.join(" e ")}.</div>`);
+    if (!e.medico) acts.push(`<button class="btn primary" data-a="assumir">Ficar com este plantão</button>`);
+    else if (e.medico === eu) {
+      acts.push(e.ofertado ? `<button class="btn" data-a="desofertar">Cancelar oferta de repasse</button>` : `<button class="btn primary" data-a="ofertar">Oferecer para repasse (não posso ir)</button>`);
+      acts.push(`<button class="btn" data-a="trocarMeu">Trocar por um plantão de colega…</button>`);
+    } else {
+      if (e.ofertado) acts.push(`<button class="btn primary" data-a="assumirRep">Assumir este plantão (repasse)</button>`);
+      acts.push(`<button class="btn" data-a="trocarDele">Pedir troca: dou um plantão meu por este…</button>`);
+    }
+  }
+  if (acts.length) h += `<div class="acts">${acts.join("")}</div>`;
+  h += `<div id="pickArea"></div>`;
+  if (S.coord) {
+    h += `<div class="sec"><h4>Coordenação</h4>
+      <select id="cMed"><option value="">— vago —</option>${S.medicos.filter(m=>m.ativo||m.id===e.medico).map(m=>`<option value="${m.id}" ${m.id===e.medico?"selected":""}>${esc(m.nome)}</option>`).join("")}</select>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px"><input type="checkbox" id="cFix" ${e.fixo?"checked":""}> <span>Repetir todo mês: <b>${esc(regraTxt(d))}</b>, ${esc(c.nome.toLowerCase())}${vagas()>1?", vaga "+v:""}, a partir de ${MESES[S.mes]}</span></label>
+      <button class="btn primary" data-a="coordSalvar">Salvar</button></div>`;
+  }
+  $("sheet").innerHTML = h; $("sheet").dataset.slot = k(d,t,v);
+  const sel = $("euSheet"); if (sel) sel.onchange = () => { setEu(sel.value); abrir(d,t,v); };
+  $("dlg").showModal();
+}
+
+function listaEscolha(titulo, itens, onPick){
+  $("pickArea").innerHTML = `<div class="sec"><h4>${esc(titulo)}</h4><div class="pick">${itens.length ? itens.map((x,i) => `<button data-i="${i}">${esc(x.label)}</button>`).join("") : `<div class="empty">Nenhum plantão disponível para troca neste mês.</div>`}</div></div>`;
+  $("pickArea").querySelectorAll("[data-i]").forEach(b => b.onclick = () => onPick(itens[+b.dataset.i]));
+}
+function plantoesDe(filtro){
+  const out = []; const hoje = hojeIso();
+  diasMes().forEach(d => { if (d < hoje) return; TURNOS.forEach(t => { for (let v=1; v<=vagas(); v++){ const e = efetivo(d,t,v); if (e.medico && filtro(e.medico)) out.push({d,t,v,m:e.medico}); } }); });
+  return out;
+}
+
+async function acao(a){
+  const [d,t,vs] = $("sheet").dataset.slot.split("|"); const v = +vs; const e = efetivo(d,t,v); const eu = S.eu;
+  const base = {p_data:d, p_turno:t, p_vaga:v};
+  if (a === "assumir" || a === "assumirRep") {
+    const ok = await rpc("escala_alterar", {...base, p_novo:eu, p_esperado:e.medico, p_por:por(), p_acao: a==="assumir" ? "assumiu vaga" : "assumiu repasse"}, "Plantão registrado no seu nome.");
+    if (ok) $("dlg").close();
+  } else if (a === "ofertar" || a === "desofertar") {
+    if (await rpc("escala_ofertar", {...base, p_medico:eu, p_ofertar: a==="ofertar", p_por:por()}, a==="ofertar" ? "Plantão oferecido. Você continua escalado até alguém assumir." : "Oferta cancelada.")) $("dlg").close();
+  } else if (a === "trocarMeu") {
+    const it = plantoesDe(m => m !== eu).map(x => ({...x, label:`${nome(x.m)} — ${slotTxt(x.d,x.t,x.v)}`}));
+    listaEscolha("Escolha o plantão do colega que você quer receber", it, x => proporTroca({d,t,v}, x));
+  } else if (a === "trocarDele") {
+    const it = plantoesDe(m => m === eu).map(x => ({...x, label:`Dou o meu: ${slotTxt(x.d,x.t,x.v)}`}));
+    listaEscolha(`Qual plantão seu você dá para ${nome(e.medico)}?`, it, x => proporTroca(x, {d,t,v,m:e.medico}));
+  } else if (a === "coordSalvar") {
+    const novo = $("cMed").value || null; const fix = $("cFix").checked;
+    const p_desde = iso(S.ano,S.mes,1);
+    if (fix || e.fixo) {
+      const { error } = await sb.rpc("escala_fixar", {p_dow:dowOf(d), p_nth:nth(d), p_turno:t, p_vaga:v, p_medico: fix ? novo : null, p_desde, p_por:por()});
+      if (error) { toast(error.message); return; }
+    }
+    // registro deste dia, se diferente do que a regra fixa já entrega
+    await carregar();
+    const agora = efetivo(d,t,v);
+    if (agora.medico !== novo) { const r = await sb.rpc("escala_alterar", {...base, p_novo:novo, p_esperado:agora.medico, p_por:por(), p_acao:"coordenação alterou"}); if (r.error) toast(r.error.message); }
+    toast(fix && novo ? `Salvo e repetido ${regraTxt(d)}.` : "Salvo."); await carregar(); $("dlg").close();
+  }
+}
+async function proporTroca(meu, dele){
+  const { data, error } = await sb.rpc("escala_troca_propor", {p_de:S.eu, p_para:dele.m, p_a_data:meu.d, p_a_turno:meu.t, p_a_vaga:meu.v, p_b_data:dele.d, p_b_turno:dele.t, p_b_vaga:dele.v, p_por:por()});
+  if (error) { toast(error.message.replace(/^CONFLITO:\s*/,"")); return carregar(); }
+  $("dlg").close(); toast(`Pedido enviado para ${nome(dele.m)}. A pessoa aceita na aba Trocas.`); carregar();
+}
+
+/* ---------- exportar ---------- */
+function textoEscala(){
+  let s = `*${S.cfg.setor || "Escala"} — ${MESES[S.mes]} ${S.ano}*\n`;
+  diasMes().forEach(d => {
+    const fer = feriado(d); s += `\n*${DOWC[dowOf(d)]} ${fmtBR(d)}*${fer?" ("+fer+")":""}\n`;
+    TURNOS.forEach(t => { const ns = []; for (let v=1; v<=vagas(); v++){ const e = efetivo(d,t,v); ns.push(e.medico ? nome(e.medico) : "VAGO"); } s += `${turno(t).nome}: ${ns.join(" / ")}\n`; });
+  });
+  return s + `\nVagas e trocas: ${location.href.split("#")[0]}`;
+}
+function csv(){
+  const q = x => `"${String(x).replace(/"/g,'""')}"`;
+  const head = ["Data","Dia","Feriado"]; TURNOS.forEach(t => { for (let v=1; v<=vagas(); v++) head.push(`${turno(t).nome} ${v}`); });
+  const rows = [head.map(q).join(";")];
+  diasMes().forEach(d => { const r = [fmtBR(d)+"/"+S.ano, DOW[dowOf(d)], feriado(d)||""]; TURNOS.forEach(t => { for (let v=1; v<=vagas(); v++){ const e = efetivo(d,t,v); r.push(e.medico ? nome(e.medico) : "VAGO"); } }); rows.push(r.map(q).join(";")); });
+  rows.push(""); rows.push([q("Médico"),q("Plantões"),q("Horas")].join(";"));
+  const st = statsMes(); Object.entries(st.horas).forEach(([i,h]) => rows.push([q(nome(i)),h.n,h.total].join(";")));
+  const blob = new Blob(["﻿" + rows.join("\r\n")], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `escala-${S.ano}-${pad(S.mes+1)}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+}
+async function copiar(txt, ok){ try { await navigator.clipboard.writeText(txt); toast(ok); } catch(e) { const ta = document.createElement("textarea"); ta.value = txt; document.body.append(ta); ta.select(); try { document.execCommand("copy"); toast(ok); } catch(_) { toast("Não consegui copiar. Selecione e copie manualmente."); } ta.remove(); } }
+
+/* ---------- eventos ---------- */
+function setEu(id){ S.eu = id; try { localStorage.setItem("escala_eu", id); } catch(e) {} render(); }
+$("eu").onchange = e => setEu(e.target.value);
+$("prev").onclick = () => { if (--S.mes < 0) { S.mes = 11; S.ano--; } carregar(); };
+$("next").onclick = () => { if (++S.mes > 11) { S.mes = 0; S.ano++; } carregar(); };
+$("soMeus").onchange = renderEscala;
+$("copiarTxt").onclick = () => copiar(textoEscala(), "Escala copiada. Cole no WhatsApp.");
+$("baixarCsv").onclick = csv;
+$("imprimir").onclick = () => window.print();
+$("dlgX").onclick = () => $("dlg").close();
+$("dlg").addEventListener("click", e => { if (e.target === $("dlg")) $("dlg").close(); });
+document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => {
+  S.tab = b.dataset.tab;
+  document.querySelectorAll("nav.tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== "p-" + S.tab);
+});
+document.addEventListener("click", async ev => {
+  const s = ev.target.closest("[data-s]"); if (s) { const [d,t,v] = s.dataset.s.split("|"); abrir(d,t,+v); return; }
+  const a = ev.target.closest("[data-a]"); if (a) { if (!S.eu && !S.coord && a.dataset.a !== "coordSalvar") return toast("Escolha seu nome primeiro."); a.disabled = true; try { await acao(a.dataset.a); } finally { a.disabled = false; } return; }
+  const tr = ev.target.closest("[data-troca]"); if (tr) { tr.disabled = true; await rpc("escala_troca_responder", {p_id:+tr.dataset.troca, p_status:tr.dataset.st, p_por:por()}, tr.dataset.st==="aceita" ? "Troca feita. A escala já foi atualizada." : "Pedido atualizado."); return; }
+  if (ev.target.id === "copiaLink") return copiar($("lnk").textContent, "Link copiado.");
+  const ed = ev.target.closest("[data-ed]"); if (ed) { editarMed(S.med[ed.dataset.ed]); return; }
+  const at = ev.target.closest("[data-at]"); if (at) { const m = S.med[at.dataset.at]; await rpc("escala_salvar_medico", {p_id:m.id, p_nome:m.nome, p_crm:m.crm, p_telefone:m.telefone, p_ativo:!m.ativo, p_por:por()}, m.ativo ? "Médico desativado." : "Médico reativado."); return; }
+  const rf = ev.target.closest("[data-rmfx]"); if (rf) { const f = S.fixos.find(x => x.id == rf.dataset.rmfx); await rpc("escala_fixar", {p_dow:f.dow, p_nth:f.nth, p_turno:f.turno, p_vaga:f.vaga, p_medico:null, p_desde:iso(S.ano,S.mes,1), p_por:por()}, "Plantão fixo encerrado."); return; }
+  const rfe = ev.target.closest("[data-rmfer]"); if (rfe) { const cfg = {...S.cfg, feriados:(S.cfg.feriados||[]).filter(f => f.data !== rfe.dataset.rmfer)}; await rpc("escala_salvar_config", {p_dados:cfg, p_por:por()}, "Feriado removido."); return; }
+});
+function editarMed(m){
+  $("sheet").innerHTML = `<h3>Editar médico</h3><form class="form" id="fEd"><label>Nome<input id="eNome" value="${esc(m.nome)}" required maxlength="80"></label><label>CRM<input id="eCrm" value="${esc(m.crm||"")}" maxlength="20"></label><label>Telefone<input id="eTel" value="${esc(m.telefone||"")}" maxlength="20"></label><button class="btn primary">Salvar</button></form>`;
+  $("dlg").showModal();
+  $("fEd").onsubmit = async ev => { ev.preventDefault(); if (await rpc("escala_salvar_medico", {p_id:m.id, p_nome:$("eNome").value, p_crm:$("eCrm").value||null, p_telefone:$("eTel").value||null, p_ativo:m.ativo, p_por:por()}, "Dados salvos.")) $("dlg").close(); };
+}
+document.addEventListener("submit", async ev => {
+  const f = ev.target; if (!["fMed","fCfg","fFer"].includes(f.id)) return; ev.preventDefault();
+  if (f.id === "fMed") { await rpc("escala_salvar_medico", {p_id:null, p_nome:$("mNome").value, p_crm:$("mCrm").value||null, p_telefone:$("mTel").value||null, p_ativo:true, p_por:por()}, "Médico cadastrado."); }
+  if (f.id === "fCfg") {
+    const cfg = {...S.cfg, setor:$("cSetor").value.trim() || "Escala de Plantões", vagas:+$("cVagas").value, turnos:{...S.cfg.turnos}};
+    TURNOS.forEach(t => cfg.turnos[t] = {...cfg.turnos[t], inicio:$(`c${t}i`).value, fim:$(`c${t}f`).value, horas:+$(`c${t}h`).value});
+    await rpc("escala_salvar_config", {p_dados:cfg, p_por:por()}, "Configuração salva.");
+  }
+  if (f.id === "fFer") { const cfg = {...S.cfg, feriados:[...(S.cfg.feriados||[]).filter(x => x.data !== $("fData").value), {data:$("fData").value, nome:$("fNome").value.trim()}]}; await rpc("escala_salvar_config", {p_dados:cfg, p_por:por()}, "Feriado adicionado."); }
+});
+window.addEventListener("hashchange", () => { S.coord = location.hash === "#coordenacao"; render(); });
+window.addEventListener("resize", () => document.documentElement.style.setProperty("--hh", $("hdr").offsetHeight + "px"));
+
+carregar(); tempoReal();
+</script>
+</body>
+</html>
