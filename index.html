@@ -15,6 +15,7 @@
   --vago:#c0262d; --vago-bg:#fdecec; --oferta:#8a5a00; --oferta-bg:#fff4d6;
   --ok:#1f7a3a; --chip-l:90%; --chip-ink-l:24%;
   --m:#c98a12; --t:#d0603a; --n:#4a4fb0;
+  --dia:#4b2a7b; --dia-ink:#ffffff; --fds:#f6c445; --fds-ink:#3a2a00; --ferc:#c0392b;
   --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
@@ -26,14 +27,14 @@
   --wknd:#18203a; --fer:#2c2116; --fer-ink:#f0a868;
   --vago:#ff7b7f; --vago-bg:#3a1c1f; --oferta:#f3c55a; --oferta-bg:#33290f;
   --ok:#6fd08f; --chip-l:26%; --chip-ink-l:88%;
-  --m:#e4ad3f; --t:#f08a63; --n:#9da2f2; color-scheme:dark}}
+  --m:#e4ad3f; --t:#f08a63; --n:#9da2f2; --dia:#6b4aa0; --dia-ink:#ffffff; --fds:#d9a92c; --fds-ink:#241a00; --ferc:#d9534f; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0f161d; --surface:#17212b; --surface2:#1f2b37; --line:#2d3b49;
   --ink:#e4ebf1; --muted:#97a6b4; --accent:#3fb6c3; --accent-ink:#06232a;
   --wknd:#18203a; --fer:#2c2116; --fer-ink:#f0a868;
   --vago:#ff7b7f; --vago-bg:#3a1c1f; --oferta:#f3c55a; --oferta-bg:#33290f;
   --ok:#6fd08f; --chip-l:26%; --chip-ink-l:88%;
-  --m:#e4ad3f; --t:#f08a63; --n:#9da2f2; color-scheme:dark}
+  --m:#e4ad3f; --t:#f08a63; --n:#9da2f2; --dia:#6b4aa0; --dia-ink:#ffffff; --fds:#d9a92c; --fds-ink:#241a00; --ferc:#d9534f; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -107,6 +108,44 @@ main{padding-block:14px 60px}
 .slot.dim{opacity:.28}
 .slot.alert{box-shadow:0 0 0 2px var(--vago)}
 .slot:hover{filter:brightness(.96)}
+
+/* calendário */
+.viewtog{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.viewtog button{border:0;background:var(--surface);padding:5px 11px;font-weight:600;font-size:13px;color:var(--muted)}
+.viewtog button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+#grade.calwrap{background:none;border:0;border-radius:0}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal .wd{position:sticky;top:var(--hh,0px);z-index:5;background:var(--bg);text-align:center;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:6px 0}
+.cday{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.cday.vazio{background:transparent;border:0}
+.cdh{display:flex;align-items:baseline;gap:6px;padding:4px 8px;background:var(--dia);color:var(--dia-ink);min-width:0}
+.cdh b{font-family:var(--f-mono);font-size:18px;line-height:1.1}
+.cdh em{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cday.wknd .cdh{background:var(--fds);color:var(--fds-ink)}
+.cday.fer .cdh{background:var(--ferc);color:#fff}
+.cday.today{outline:3px solid var(--accent);outline-offset:1px}
+.cday.past{opacity:.6}
+.ct{display:grid;grid-template-columns:16px minmax(0,1fr);gap:3px;padding:3px 4px;border-top:1px solid var(--line);align-items:start}
+.ct>i{font-style:normal;font-size:10px;font-weight:700;padding-top:5px;text-align:center}
+.ct.M>i{color:var(--m)} .ct.T>i{color:var(--t)} .ct.N>i{color:var(--n)}
+.ct .vs{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cal .slot{min-height:22px;font-size:12px;padding:2px 5px}
+.slot .ini{display:none}
+.callegend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin-top:8px}
+@media (max-width:700px){
+  .cal{gap:3px}
+  .cal .wd{font-size:10px;letter-spacing:.02em}
+  .cdh{padding:2px 4px;justify-content:center}
+  .cdh b{font-size:13px}
+  .cdh em{display:none}
+  .ct{grid-template-columns:minmax(0,1fr);padding:2px}
+  .ct>i{display:none}
+  .ct.M{box-shadow:inset 3px 0 0 var(--m)} .ct.T{box-shadow:inset 3px 0 0 var(--t)} .ct.N{box-shadow:inset 3px 0 0 var(--n)}
+  .ct .vs{padding-left:3px}
+  .cal .slot{justify-content:center;padding:1px 2px;min-height:19px;font-size:10px;border-radius:4px}
+  .cal .slot .nm,.cal .slot .fx,.cal .slot .of{display:none}
+  .cal .slot .ini{display:inline}
+}
 
 /* cartões e listas */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
@@ -208,6 +247,7 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
   <section id="p-escala">
     <div class="summary" id="resumo"></div>
     <div class="toolbar">
+      <div class="viewtog" role="group" aria-label="Formato da escala"><button id="vCal" type="button">Calendário</button><button id="vLista" type="button">Lista</button></div>
       <label><input type="checkbox" id="soMeus"> Destacar só meus plantões</label>
       <button class="btn small" id="copiarTxt">Copiar escala (WhatsApp)</button>
       <button class="btn small" id="baixarCsv">Baixar planilha (CSV)</button>
@@ -215,8 +255,9 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
       <span class="status" id="status"><i></i><span>conectando…</span></span>
     </div>
     <div class="legend">
-      <span><i class="sw" style="background:var(--wknd)"></i>Fim de semana</span>
-      <span><i class="sw" style="background:var(--fer)"></i>Feriado</span>
+      <span><i class="sw" style="background:var(--fds)"></i>Fim de semana</span>
+      <span><i class="sw" style="background:var(--ferc)"></i>Feriado</span>
+      <span><i class="sw" style="background:var(--dia)"></i>Dia útil</span>
       <span><i class="sw" style="background:var(--vago-bg);border-color:var(--vago)"></i>Vago</span>
       <span><i class="sw" style="background:var(--oferta-bg);border-color:var(--oferta)"></i>Oferecido para repasse</span>
       <span><i class="sw" style="box-shadow:0 0 0 2px var(--vago);border:0"></i>Alerta (24h+ seguidas ou dois setores)</span>
@@ -261,6 +302,7 @@ const S = {
 };
 const store = { get(k){ try { return localStorage.getItem(k) || ""; } catch(e) { return ""; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e) {} } };
 S.eu = store.get("escala_eu");
+S.vista = store.get("escala_vista") || "cal";
 S.setor = new URLSearchParams(location.search).get("setor") || store.get("escala_setor");
 { const h = new Date(); S.ano = h.getFullYear(); S.mes = h.getMonth(); }
 
@@ -280,6 +322,7 @@ const fmtBR = s => { const d = parse(s); return `${pad(d.getDate())}/${pad(d.get
 const ORD = ["","1ª","2ª","3ª","4ª","5ª"];
 function regraTxt(s){ const dw = dowOf(s), n = nth(s); return (dw===0||dw===6) ? `todo ${n}º ${DOW[dw]} do mês` : `toda ${n}ª ${DOW[dw]} do mês`; }
 function nomeCurto(id){ const m = S.med[id]; if(!m) return "?"; const p = m.nome.trim().split(/\s+/); const tit = /^dra?\.?$/i.test(p[0]) ? p.shift()+" " : ""; return tit + (p.length > 1 ? `${p[0]} ${p[p.length-1][0]}.` : p[0]); }
+function iniciais(id){ const m = S.med[id]; if(!m) return "?"; const p = m.nome.trim().split(/\s+/).filter(x => !/^dra?\.?$/i.test(x)); return ((p[0]||"?")[0] + (p.length>1 ? p[p.length-1][0] : "")).toUpperCase(); }
 function nome(id){ return S.med[id]?.nome || "—"; }
 function nomeSetor(id){ return S.set[id]?.nome || "—"; }
 function hue(id){ let h = 0; for (const c of String(id)) h = (h*31 + c.charCodeAt(0)) % 360; return h; }
@@ -462,26 +505,44 @@ function renderEscala(){
   const jor = jornadas(); const alertSet = new Set();
   Object.entries(jor).forEach(([m, l]) => l.forEach(j => j.slots.forEach(s => alertSet.add(s + "|" + m))));
   const so = $("soMeus").checked && S.eu;
-  let h = `<div class="row head"><div>Dia</div>` + TURNOS.map(t => { const c = turno(t); return `<div class="tn ${t}">${esc(c.nome)}<span>${esc(c.inicio)}–${esc(c.fim)} · ${horasTurno(t)}h</span></div>`; }).join("") + `</div>`;
-  diasMes().forEach(d => {
-    const dw = dowOf(d), fer = feriado(d);
-    const cls = ["row", (dw===0||dw===6) ? "wknd":"", fer ? "fer":"", d===hoje ? "today":"", d<hoje ? "past":""].join(" ");
-    h += `<div class="${cls}"><div class="dl"><b>${pad(parse(d).getDate())}</b><span>${DOWC[dw]}</span>${fer ? `<em title="${esc(fer)}">${esc(fer)}</em>`:""}</div>`;
-    TURNOS.forEach(t => {
-      h += `<div class="cell">`;
-      for (let v=1; v<=vagas(); v++){
-        const e = efetivo(d,t,v);
-        if (!e.medico) { h += `<button class="slot vago ${so?"dim":""}" data-s="${d}|${t}|${v}" aria-label="${fmtBR(d)} ${esc(turno(t).nome)}: vago">VAGO</button>`; continue; }
-        const outros = ondeEsta(e.medico, d, t).filter(o => o.s !== S.setor);
-        const alerta = alertSet.has(d+"|"+t+"|"+e.medico) || outros.length;
-        const c = ["slot", e.ofertado ? "oferta":"", e.medico===S.eu ? "mine":"", so && e.medico!==S.eu ? "dim":"", alerta ? "alert":""].join(" ");
-        const tip = esc(nome(e.medico)) + (e.fixo ? " — fixo, " + esc(regraTxt(d)) : "") + (e.ofertado ? " — oferecido para repasse" : "") + (outros.length ? " — também escalado em " + esc(outros.map(o => nomeSetor(o.s)).join(", ")) : "");
-        h += `<button class="${c}" style="--h:${hue(e.medico)}" data-s="${d}|${t}|${v}" title="${tip}"><span class="nm">${esc(nomeCurto(e.medico))}</span>${e.ofertado?"<span>⇄</span>":""}${e.fixo?'<span class="fx">↻</span>':""}</button>`;
-      }
+  const slot = (d,t,v) => {
+    const e = efetivo(d,t,v);
+    if (!e.medico) return `<button class="slot vago ${so?"dim":""}" data-s="${d}|${t}|${v}" aria-label="${fmtBR(d)} ${esc(turno(t).nome)}: vago">VAGO</button>`;
+    const outros = ondeEsta(e.medico, d, t).filter(o => o.s !== S.setor);
+    const alerta = alertSet.has(d+"|"+t+"|"+e.medico) || outros.length;
+    const c = ["slot", e.ofertado ? "oferta":"", e.medico===S.eu ? "mine":"", so && e.medico!==S.eu ? "dim":"", alerta ? "alert":""].join(" ");
+    const tip = esc(nome(e.medico)) + (e.fixo ? " — fixo, " + esc(regraTxt(d)) : "") + (e.ofertado ? " — oferecido para repasse" : "") + (outros.length ? " — também escalado em " + esc(outros.map(o => nomeSetor(o.s)).join(", ")) : "");
+    return `<button class="${c}" style="--h:${hue(e.medico)}" data-s="${d}|${t}|${v}" title="${tip}"><span class="nm">${esc(nomeCurto(e.medico))}</span><span class="ini">${esc(iniciais(e.medico))}</span>${e.ofertado?'<span class="of">⇄</span>':""}${e.fixo?'<span class="fx">↻</span>':""}</button>`;
+  };
+  $("vCal").setAttribute("aria-pressed", S.vista === "cal"); $("vLista").setAttribute("aria-pressed", S.vista !== "cal");
+  $("grade").classList.toggle("calwrap", S.vista === "cal");
+  let h;
+  if (S.vista === "cal") {
+    h = `<div class="cal">` + ["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"].map(x => `<div class="wd">${x}</div>`).join("");
+    const dias = diasMes(); const offset = (dowOf(dias[0]) + 6) % 7;
+    for (let i=0; i<offset; i++) h += `<div class="cday vazio" aria-hidden="true"></div>`;
+    dias.forEach(d => {
+      const dw = dowOf(d), fer = feriado(d);
+      const cls = ["cday", (dw===0||dw===6) ? "wknd":"", fer ? "fer":"", d===hoje ? "today":"", d<hoje ? "past":""].join(" ");
+      h += `<div class="${cls}"><div class="cdh"><b>${parse(d).getDate()}</b>${fer ? `<em title="${esc(fer)}">${esc(fer)}</em>` : (dw===0||dw===6) ? `<em>${DOW[dw]}</em>` : ""}</div>`;
+      TURNOS.forEach(t => {
+        h += `<div class="ct ${t}" title="${esc(turno(t).nome)} ${esc(turno(t).inicio)}–${esc(turno(t).fim)}"><i>${t}</i><div class="vs">`;
+        for (let v=1; v<=vagas(); v++) h += slot(d,t,v);
+        h += `</div></div>`;
+      });
       h += `</div>`;
     });
-    h += `</div>`;
-  });
+    h += `</div><div class="callegend">` + TURNOS.map(t => `<span><b style="color:var(--${t.toLowerCase()})">${t}</b> = ${esc(turno(t).nome)} ${esc(turno(t).inicio)}–${esc(turno(t).fim)} (${horasTurno(t)}h)</span>`).join("") + `</div>`;
+  } else {
+    h = `<div class="row head"><div>Dia</div>` + TURNOS.map(t => { const c = turno(t); return `<div class="tn ${t}">${esc(c.nome)}<span>${esc(c.inicio)}–${esc(c.fim)} · ${horasTurno(t)}h</span></div>`; }).join("") + `</div>`;
+    diasMes().forEach(d => {
+      const dw = dowOf(d), fer = feriado(d);
+      const cls = ["row", (dw===0||dw===6) ? "wknd":"", fer ? "fer":"", d===hoje ? "today":"", d<hoje ? "past":""].join(" ");
+      h += `<div class="${cls}"><div class="dl"><b>${pad(parse(d).getDate())}</b><span>${DOWC[dw]}</span>${fer ? `<em title="${esc(fer)}">${esc(fer)}</em>`:""}</div>`;
+      TURNOS.forEach(t => { h += `<div class="cell">`; for (let v=1; v<=vagas(); v++) h += slot(d,t,v); h += `</div>`; });
+      h += `</div>`;
+    });
+  }
   $("grade").innerHTML = h;
 }
 
@@ -709,6 +770,8 @@ $("setorSel").onchange = e => { if (e.target.value) irSetor(e.target.value); };
 $("prev").onclick = () => { if (--S.mes < 0) { S.mes = 11; S.ano--; } carregar(); };
 $("next").onclick = () => { if (++S.mes > 11) { S.mes = 0; S.ano++; } carregar(); };
 $("soMeus").onchange = renderEscala;
+$("vCal").onclick = () => { S.vista = "cal"; store.set("escala_vista","cal"); renderEscala(); };
+$("vLista").onclick = () => { S.vista = "lista"; store.set("escala_vista","lista"); renderEscala(); };
 $("copiarTxt").onclick = () => S.setor && copiar(textoEscala(), "Escala copiada. Cole no WhatsApp.");
 $("baixarCsv").onclick = () => S.setor && csv();
 $("imprimir").onclick = () => window.print();
