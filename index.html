@@ -171,6 +171,7 @@ tfoot td{font-weight:700}
 .form label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
 .form input,.form select,.sheet select{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);min-width:0}
 .vlbl{font-size:12px;color:var(--muted);align-self:center;padding-top:14px}
+.busca{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);margin-bottom:6px;font:inherit}
 .shiftcfg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 .shiftcfg fieldset{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;gap:8px;flex-wrap:wrap}
 .shiftcfg legend{font-weight:600;font-size:13px}
@@ -635,8 +636,8 @@ function renderCoord(){
   ${temSetor ? `<div class="card"><h2>Link para os médicos · ${esc(nomeSetor(S.setor))}</h2><p class="sub">Envie este link no grupo do setor. Cada médico escolhe o próprio nome e já pode assumir vagas, oferecer e trocar plantões. O endereço com <code>#coordenacao</code> no final é só seu: não compartilhe.</p>
     <div class="linkbox"><code id="lnk">${esc(linkSetor(S.setor))}</code><button class="btn small primary" id="copiaLink">Copiar link</button></div></div>` : ""}
 
-  <div class="card"><h2>Médicos</h2><p class="sub">Toque em "Editar" para escolher em quais setores o médico trabalha. Ao sair de um setor ou ser desativado, os plantões fixos dele naquele setor são encerrados a partir deste mês.</p>
-    <form class="form" id="fMed"><label>Nome<input id="mNome" required maxlength="80" placeholder="Dra. Ana Souza"></label><label>CRM<input id="mCrm" maxlength="20"></label><label>Telefone<input id="mTel" maxlength="20"></label><button class="btn primary">Adicionar${temSetor ? " em "+esc(nomeSetor(S.setor)) : ""}</button></form>
+  <div class="card"><h2>Médicos</h2><p class="sub">Você pode cadastrar o médico sem setor e incluir depois. Toque em "Editar" para escolher em quais setores o médico trabalha. Ao sair de um setor ou ser desativado, os plantões fixos dele naquele setor são encerrados a partir deste mês.</p>
+    <form class="form" id="fMed"><label>Nome<input id="mNome" required maxlength="80" placeholder="Dra. Ana Souza"></label><label>CRM<input id="mCrm" maxlength="20"></label><label>Telefone<input id="mTel" maxlength="20"></label><label>Setor<select id="mSet"><option value="">Nenhum setor</option>${setoresAtivos().map(x => `<option value="${x.id}" ${x.id===S.setor?"selected":""}>${esc(x.nome)}</option>`).join("")}</select></label><button class="btn primary">Adicionar médico</button></form>
     <div class="list" style="margin-top:10px">${S.medicos.map(m => `<div class="li"><div class="grow"><span class="dot" style="--h:${hue(m.id)}"></span><b>${esc(m.nome)}</b> <span class="meta">${esc(m.crm||"")} ${esc(m.telefone||"")} ${m.ativo?"":"· inativo"}</span><div class="chips">${nomesSet(m)}</div></div>
       <button class="btn small" data-ed="${m.id}">Editar</button><button class="btn small ${m.ativo?"danger":""}" data-at="${m.id}">${m.ativo?"Desativar":"Reativar"}</button><button class="btn small danger" data-delmed="${m.id}">Excluir</button></div>`).join("") || `<div class="empty">Cadastre o primeiro médico acima.</div>`}</div></div>
 
@@ -682,18 +683,38 @@ function abrir(d,t,v){
   if (acts.length) h += `<div class="acts">${acts.join("")}</div>`;
   h += `<div id="pickArea"></div>`;
   if (S.coord) {
-    const eq = equipe(); const lista = e.medico && !eq.some(m => m.id === e.medico) && S.med[e.medico] ? eq.concat([S.med[e.medico]]) : eq;
+    const eq = equipe();
     h += `<div class="sec"><h4>Coordenação</h4>
-      <select id="cMed"><option value="">— vago —</option>${lista.map(m=>`<option value="${m.id}" ${m.id===e.medico?"selected":""}>${esc(m.nome)}</option>`).join("")}</select>
+      <input id="cBusca" type="search" placeholder="Buscar médico pelo nome…" autocomplete="off" class="busca">
+      <select id="cMed"></select>
       ${eq.length ? "" : `<div class="note">Nenhum médico neste setor ainda. Cadastre ou inclua médicos na aba Coordenação.</div>`}
       <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px"><input type="checkbox" id="cFix" ${e.fixo?"checked":""}> <span>Repetir todo mês: <b>${esc(regraTxt(d))}</b>, ${esc(c.nome.toLowerCase())}${vagas(null,t)>1?", vaga "+v:""}, a partir de ${MESES[S.mes]}</span></label>
       <button class="btn primary" data-a="coordSalvar">Salvar</button></div>`;
   }
   $("sheet").innerHTML = h; $("sheet").dataset.slot = `${d}|${t}|${v}`;
   const sel = $("euSheet"); if (sel) sel.onchange = () => { setEu(sel.value); abrir(d,t,v); };
+  if ($("cMed")) {
+    const eq = equipe(), ids = new Set(eq.map(m => m.id));
+    const outros = S.medicos.filter(m => !ids.has(m.id) && (m.ativo || m.id === e.medico));
+    const itens = [{id:"", label:"— vago —"}].concat(eq.map(m => ({id:m.id, label:m.nome})),
+      outros.map(m => ({id:m.id, label:m.nome + ((m.setores||[]).filter(id => S.set[id]).length ? " (outro setor)" : " (sem setor)")})));
+    buscaSel($("cBusca"), $("cMed"), itens, e.medico || "");
+  }
   if (!$("dlg").open) $("dlg").showModal();
 }
 
+const semAcento = x => String(x).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+function buscaSel(inp, sel, itens, atual){
+  const desenha = () => {
+    const q = semAcento(inp.value.trim()), keep = sel.value || atual;
+    const vis = itens.filter(x => !q || x.id === "" || semAcento(x.label).includes(q));
+    sel.innerHTML = vis.map(x => `<option value="${x.id}">${esc(x.label)}</option>`).join("");
+    const reais = vis.filter(x => x.id);
+    if (q && reais.length === 1) sel.value = reais[0].id; else if (vis.some(x => x.id === keep)) sel.value = keep; else sel.value = "";
+    sel.size = q ? Math.min(6, Math.max(2, vis.length)) : 0;
+  };
+  inp.oninput = desenha; desenha();
+}
 function listaEscolha(titulo, itens, onPick){
   $("pickArea").innerHTML = `<div class="sec"><h4>${esc(titulo)}</h4><div class="pick">${itens.length ? itens.map((x,i) => `<button data-i="${i}">${esc(x.label)}</button>`).join("") : `<div class="empty">Nenhum plantão disponível para troca neste mês.</div>`}</div></div>`;
   $("pickArea").querySelectorAll("[data-i]").forEach(b => b.onclick = () => onPick(itens[+b.dataset.i]));
@@ -923,7 +944,7 @@ document.addEventListener("submit", async ev => {
     const id = await rpc("escala_salvar_setor", {p_id:null, p_nome:$("sNome").value, p_dados:dados, p_ativo:true, p_por:por()}, "Setor criado. Agora inclua os médicos dele.");
     if (typeof id === "string") { irSetor(id); }
   }
-  if (f.id === "fMed") { await rpc("escala_salvar_medico", {p_id:null, p_nome:$("mNome").value, p_crm:$("mCrm").value, p_telefone:$("mTel").value, p_setores: S.setor ? [S.setor] : [], p_ativo:true, p_por:por()}, "Médico cadastrado."); }
+  if (f.id === "fMed") { await rpc("escala_salvar_medico", {p_id:null, p_nome:$("mNome").value, p_crm:$("mCrm").value, p_telefone:$("mTel").value, p_setores: $("mSet").value ? [$("mSet").value] : [], p_ativo:true, p_por:por()}, "Médico cadastrado."); }
   if (f.id === "fCfg") {
     const x = S.set[S.setor]; const vt = lerVagas("cV"); const dados = {...x.dados, vagas:Math.max(...Object.values(vt)), vagasTurno:vt, turnos:{...x.dados.turnos}};
     TURNOS.forEach(t => dados.turnos[t] = {...dados.turnos[t], inicio:$(`c${t}i`).value, fim:$(`c${t}f`).value, horas:+$(`c${t}h`).value});
