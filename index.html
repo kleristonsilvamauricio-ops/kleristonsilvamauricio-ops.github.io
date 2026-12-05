@@ -249,7 +249,7 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
     <div class="toolbar">
       <div class="viewtog" role="group" aria-label="Formato da escala"><button id="vCal" type="button">Calendário</button><button id="vLista" type="button">Lista</button></div>
       <label><input type="checkbox" id="soMeus"> Destacar só meus plantões</label>
-      <button class="btn small" id="copiarTxt">Copiar escala (WhatsApp)</button>
+      <button class="btn small" id="copiarTxt">Enviar escala (WhatsApp)</button>
       <button class="btn small" id="baixarCsv">Baixar planilha (CSV)</button>
       <button class="btn small" id="imprimir">Imprimir</button>
       <span class="status" id="status"><i></i><span>conectando…</span></span>
@@ -740,6 +740,83 @@ function textoEscala(){
   });
   return s + `\nVagas e trocas: ${linkSetor(S.setor)}`;
 }
+/* Imagem da escala (calendário) para enviar no WhatsApp — desenhada num canvas, sempre em cores claras */
+async function imagemEscala(){
+  try { await Promise.all(["400 12px 'IBM Plex Sans'","700 12px 'IBM Plex Sans'","600 12px 'IBM Plex Sans Condensed'","500 12px 'IBM Plex Mono'"].map(f => document.fonts.load(f))); } catch(_) {}
+  const C = {bg:"#ffffff", line:"#d5dce3", ink:"#16222e", muted:"#5b6b7b", wd:"#e9edf1", dia:"#4b2a7b", fds:"#f6c445", fdsInk:"#3a2a00", fer:"#c0392b",
+    vago:"#c0262d", vagoBg:"#fdecec", of:"#8a5a00", ofBg:"#fff4d6", M:"#c98a12", T:"#d0603a", N:"#4a4fb0"};
+  const SANS = "'IBM Plex Sans',system-ui,sans-serif", COND = "'IBM Plex Sans Condensed','IBM Plex Sans',system-ui,sans-serif", MONO = "'IBM Plex Mono',ui-monospace,monospace";
+  const nv = vagas(), dias = diasMes(), off = (dowOf(dias[0]) + 6) % 7, semanas = Math.ceil((off + dias.length) / 7);
+  const P = 24, G = 8, CW = 168, HD = 30, SH = 24, SG = 3, TP = 5;           // margens, espaço, largura do dia, cabeçalho do dia, altura da vaga
+  const TH = TP*2 + nv*SH + (nv-1)*SG, DH = HD + 3*TH, TOP = 78, WDH = 28;
+  const W = P*2 + 7*CW + 6*G, H = TOP + WDH + G + semanas*DH + (semanas-1)*G + 64;
+  const k = 2, cv = document.createElement("canvas"); cv.width = W*k; cv.height = H*k;
+  const x = cv.getContext("2d"); x.scale(k,k); x.textBaseline = "middle";
+  const rr = (X,Y,w,h,r) => { x.beginPath(); x.roundRect ? x.roundRect(X,Y,w,h,r) : x.rect(X,Y,w,h); };
+  const fit = (s, w) => { if (x.measureText(s).width <= w) return s; while (s.length > 1 && x.measureText(s + "…").width > w) s = s.slice(0,-1); return s + "…"; };
+  x.fillStyle = C.bg; x.fillRect(0,0,W,H);
+  // cabeçalho
+  x.fillStyle = C.muted; x.font = `500 12px ${SANS}`; x.fillText("ESCALA MÉDICA", P, 26);
+  x.fillStyle = C.ink; x.font = `700 24px ${SANS}`; x.fillText(fit(nomeSetor(S.setor), W*0.6), P, 52);
+  x.textAlign = "right"; x.font = `700 20px ${SANS}`; const mes = MESES[S.mes]; x.fillText(mes[0].toUpperCase() + mes.slice(1) + " " + S.ano, W-P, 52); x.textAlign = "left";
+  x.fillStyle = C.line; x.fillRect(0, TOP-8, W, 1);
+  // dias da semana
+  ["SEG","TER","QUA","QUI","SEX","SÁB","DOM"].forEach((d,i) => { const X = P + i*(CW+G); x.fillStyle = C.wd; rr(X, TOP, CW, WDH, 4); x.fill();
+    x.fillStyle = C.muted; x.font = `700 12px ${SANS}`; x.textAlign = "center"; x.fillText(d, X + CW/2, TOP + WDH/2 + 1); x.textAlign = "left"; });
+  // dias
+  dias.forEach((d, n) => {
+    const pos = off + n, X = P + (pos % 7)*(CW+G), Y = TOP + WDH + G + Math.floor(pos/7)*(DH+G);
+    const dw = dowOf(d), fds = dw===0 || dw===6, fer = feriado(d);
+    x.save(); rr(X, Y, CW, DH, 9); x.clip();
+    x.fillStyle = C.bg; x.fillRect(X, Y, CW, DH);
+    x.fillStyle = fer ? C.fer : fds ? C.fds : C.dia; x.fillRect(X, Y, CW, HD);
+    const ink = fds && !fer ? C.fdsInk : "#ffffff";
+    x.fillStyle = ink; x.font = `700 18px ${MONO}`; const num = String(parse(d).getDate()); x.fillText(num, X+9, Y+HD/2+1);
+    const lbl = fer || (fds ? DOW[dw] : ""); if (lbl) { const nw = x.measureText(num).width; x.font = `700 10px ${SANS}`; x.fillText(fit(lbl.toUpperCase(), CW - nw - 24), X + 15 + nw, Y+HD/2+2); }
+    TURNOS.forEach((t, ti) => {
+      const TY = Y + HD + ti*TH; x.fillStyle = C.line; x.fillRect(X, TY, CW, 1);
+      x.fillStyle = C[t]; x.font = `700 11px ${SANS}`; x.textAlign = "center"; x.fillText(t, X+13, TY + TP + SH/2 + 1); x.textAlign = "left";
+      for (let v=1; v<=nv; v++) {
+        const e = efetivo(d,t,v), SX = X+25, SY = TY + TP + (v-1)*(SH+SG), SW = CW-31;
+        let bg, fg, bd, txt;
+        if (!e.medico) { bg = C.vagoBg; fg = C.vago; bd = C.vago; txt = "VAGO"; }
+        else if (e.ofertado) { bg = C.ofBg; fg = C.of; bd = C.of; txt = nomeCurto(e.medico) + " ⇄"; }
+        else { const h = hue(e.medico); bg = `hsl(${h} 45% 90%)`; fg = `hsl(${h} 55% 24%)`; bd = null; txt = nomeCurto(e.medico); }
+        rr(SX, SY, SW, SH, 6); x.fillStyle = bg; x.fill();
+        if (bd) { x.save(); x.setLineDash([3,2]); x.strokeStyle = bd; x.lineWidth = 1; rr(SX+.5, SY+.5, SW-1, SH-1, 6); x.stroke(); x.restore(); }
+        x.fillStyle = fg; x.font = `600 13px ${COND}`; x.textAlign = "center"; x.fillText(fit(txt, SW-10), SX + SW/2, SY + SH/2 + 1); x.textAlign = "left";
+      }
+    });
+    x.restore(); x.strokeStyle = C.line; x.lineWidth = 1; rr(X+.5, Y+.5, CW-1, DH-1, 9); x.stroke();
+  });
+  // legenda e link
+  const LY = H - 40; let lx = P; x.font = `500 12px ${SANS}`;
+  TURNOS.forEach(t => { const s = ` = ${turno(t).nome} ${turno(t).inicio}–${turno(t).fim} (${horasTurno(t)}h)`; x.fillStyle = C[t]; x.font = `700 12px ${SANS}`; x.fillText(t, lx, LY);
+    lx += x.measureText(t).width; x.fillStyle = C.muted; x.font = `500 12px ${SANS}`; x.fillText(s, lx, LY); lx += x.measureText(s).width + 18; });
+  x.fillStyle = C.muted; x.fillText("⇄ oferecido para repasse", lx, LY);
+  x.fillText(fit("Vagas e trocas: " + linkSetor(S.setor), W - P*2), P, LY + 20);
+  return new Promise(ok => cv.toBlob(ok, "image/png"));
+}
+async function enviarImagem(){
+  const b = $("copiarTxt"); b.disabled = true;
+  try {
+    const blob = await imagemEscala(); if (!blob) throw new Error("sem imagem");
+    const nomeArq = `escala-${nomeSetor(S.setor).normalize("NFD").replace(/[^\w]+/g,"-").toLowerCase()}-${S.ano}-${pad(S.mes+1)}.png`;
+    const file = new File([blob], nomeArq, {type:"image/png"});
+    const toque = matchMedia("(pointer:coarse)").matches;
+    // celular: abre o "Compartilhar" (escolha o WhatsApp)
+    if (toque && navigator.canShare && navigator.canShare({files:[file]})) {
+      try { await navigator.share({files:[file], title:`Escala ${nomeSetor(S.setor)}`}); return; } catch(e) { if (e.name === "AbortError") return; }
+    }
+    // computador: copia a imagem; depois é só colar (Ctrl+V) na conversa do WhatsApp
+    if (navigator.clipboard && window.ClipboardItem) {
+      try { await navigator.clipboard.write([new ClipboardItem({"image/png": blob})]); toast("Imagem da escala copiada. Cole no WhatsApp (Ctrl+V)."); return; } catch(_) {}
+    }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nomeArq; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast("Imagem da escala baixada. Envie pelo WhatsApp.");
+  } catch(e) { toast("Não consegui gerar a imagem. Copiei a escala em texto."); copiar(textoEscala(), "Escala copiada em texto. Cole no WhatsApp."); }
+  finally { b.disabled = false; }
+}
 function csv(){
   const q = x => `"${String(x).replace(/"/g,'""')}"`;
   const head = ["Data","Dia","Feriado"]; TURNOS.forEach(t => { for (let v=1; v<=vagas(); v++) head.push(`${turno(t).nome} ${v}`); });
@@ -772,7 +849,7 @@ $("next").onclick = () => { if (++S.mes > 11) { S.mes = 0; S.ano++; } carregar()
 $("soMeus").onchange = renderEscala;
 $("vCal").onclick = () => { S.vista = "cal"; store.set("escala_vista","cal"); renderEscala(); };
 $("vLista").onclick = () => { S.vista = "lista"; store.set("escala_vista","lista"); renderEscala(); };
-$("copiarTxt").onclick = () => S.setor && copiar(textoEscala(), "Escala copiada. Cole no WhatsApp.");
+$("copiarTxt").onclick = () => S.setor && enviarImagem();
 $("baixarCsv").onclick = () => S.setor && csv();
 $("imprimir").onclick = () => window.print();
 $("dlgX").onclick = () => $("dlg").close();
