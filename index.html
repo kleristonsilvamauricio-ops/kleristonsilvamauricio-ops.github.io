@@ -209,8 +209,47 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
   .slot .fx{display:none}
   .month b{min-width:120px;font-size:15px}
 }
+/* barra do hospital e conta */
+.hbar{display:flex;align-items:center;gap:8px;justify-content:space-between;padding-top:8px;font-size:13px;color:var(--muted);min-width:0}
+.hbar .hosp{display:flex;align-items:center;gap:6px;min-width:0;font-weight:600;color:var(--ink)}
+.hbar .hosp select{max-width:min(60vw,320px);padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-weight:600}
+.hbar .hosp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar .acct{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.linkbtn{border:0;background:none;color:var(--accent);font-weight:600;padding:4px 2px;font-size:13px}
+.tela{max-width:460px;margin:24px auto}
+.tela .card{padding:18px}
+.tela h1{font-size:20px;margin:0 0 6px}
+.stack{display:flex;flex-direction:column;gap:10px}
+.stack label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.stack input,.stack select{padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:16px}
+.stack .btn{padding:11px 14px;font-size:15px}
+.errbox{background:var(--vago-bg);color:var(--vago);border-radius:8px;padding:8px 10px;font-size:13px}
+.okbox{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok);border-radius:8px;padding:8px 10px;font-size:13px}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--surface2);color:var(--muted);margin-left:4px;font-weight:500}
+/* celular: formulários em coluna, toques maiores */
+@media (max-width:640px){
+  .top{gap:8px 10px}
+  .brand{flex-basis:100%}
+  .month{flex:1}
+  .month b{flex:1;min-width:0}
+  .who{flex:1 1 100%}
+  .who select{flex:1;max-width:none;padding:9px 8px}
+  .form{flex-direction:column;align-items:stretch}
+  .form label{width:100%}
+  .form input,.form select{padding:10px;font-size:16px}
+  .form .btn{width:100%;padding:11px}
+  .form .vlbl{padding-top:4px}
+  .btn{min-height:38px}
+  .btn.small{min-height:34px;padding:6px 10px}
+  .li{align-items:flex-start}
+  .li .grow{flex-basis:100%}
+  .toolbar .btn.small{flex:1 1 auto}
+  .card{padding:12px}
+  .sheet input,.sheet select{font-size:16px}
+  .linkbox code{font-size:12px}
+}
 @media print{
-  header nav,.toolbar,.who,.iconbtn,.summary,.legend,#toast,.status{display:none!important}
+  .hbar,header nav,.toolbar,.who,.iconbtn,.summary,.legend,#toast,.status{display:none!important}
   header{position:static}
   body{background:#fff;color:#000}
   .row.head{position:static}
@@ -223,6 +262,7 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
 <body>
 <header id="hdr">
   <div class="wrap">
+    <div class="hbar"><div class="hosp" id="hospBox"></div><div class="acct" id="acctBox"></div></div>
     <div class="top">
       <div class="brand"><small id="modoLbl">Escala médica</small>
         <label class="setorPick"><span class="sr">Setor</span><select id="setorSel" aria-label="Setor"><option>Carregando…</option></select></label></div>
@@ -237,6 +277,7 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
     </div>
     <nav class="tabs" role="tablist">
       <button role="tab" data-tab="escala" aria-selected="true">Escala</button>
+      <button role="tab" data-tab="meus" id="tabMeus" hidden>Meus plantões</button>
       <button role="tab" data-tab="vagas">Vagas abertas <span class="badge" id="bVagas" hidden></span></button>
       <button role="tab" data-tab="horas">Horas</button>
       <button role="tab" data-tab="trocas">Trocas <span class="badge" id="bTrocas" hidden></span></button>
@@ -246,7 +287,7 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
   </div>
 </header>
 
-<main class="wrap">
+<main class="wrap" id="app">
   <section id="p-escala">
     <div class="summary" id="resumo"></div>
     <div class="toolbar">
@@ -270,6 +311,7 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
     <div class="grid" id="grade"><div class="empty" style="padding:16px">Carregando a escala…</div></div>
   </section>
 
+  <section id="p-meus" hidden></section>
   <section id="p-vagas" hidden></section>
   <section id="p-horas" hidden></section>
   <section id="p-trocas" hidden></section>
@@ -277,6 +319,8 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
   <section id="p-coord" hidden></section>
 </main>
 
+<main class="wrap" id="telaFora" hidden></main>
+<datalist id="espLista"><option value="Anestesiologia"><option value="Cardiologia"><option value="Cirurgia Cardiovascular"><option value="Cirurgia Geral"><option value="Cirurgia Pediátrica"><option value="Cirurgia Vascular"><option value="Clínica Médica"><option value="Dermatologia"><option value="Endocrinologia"><option value="Gastroenterologia"><option value="Geriatria"><option value="Ginecologia e Obstetrícia"><option value="Hematologia"><option value="Infectologia"><option value="Medicina Intensiva"><option value="Medicina Intensiva Pediátrica"><option value="Medicina Paliativa"><option value="Medicina de Emergência"><option value="Medicina de Família e Comunidade"><option value="Nefrologia"><option value="Neonatologia"><option value="Neurocirurgia"><option value="Neurologia"><option value="Oftalmologia"><option value="Oncologia"><option value="Ortopedia e Traumatologia"><option value="Otorrinolaringologia"><option value="Pediatria"><option value="Pneumologia"><option value="Psiquiatria"><option value="Radiologia"><option value="Urologia"></datalist>
 <dialog id="dlg"><div style="position:relative"><button class="x" id="dlgX" aria-label="Fechar">×</button><div class="sheet" id="sheet"></div></div></dialog>
 <div id="toast" hidden></div>
 
@@ -286,6 +330,7 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
 const SUPA_URL = "https://fgezdsccrqirhhdqgaom.supabase.co";
 const SUPA_KEY = "sb_publishable_v25dgWOsG-b2pK2vrA_nGQ_y6mjB1wz";
 const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
+const DOMINIO = "@escala.local"; // login é só o nome de usuário; o e-mail é interno e nunca recebe mensagens
 
 const TURNOS = ["M","T","N"];
 const DOW = ["domingo","segunda-feira","terça-feira","quarta-feira","quinta-feira","sexta-feira","sábado"];
@@ -297,16 +342,25 @@ const MODELO = { vagas: 2, feriados: [], turnos: {
   N: {nome:"Noite", inicio:"19:00", fim:"07:00", horas:12} } };
 
 const S = {
-  coord: location.hash === "#coordenacao",
+  coord: false, conta: null, hosp: null, token: "", setorLegado: "",
   ano: 0, mes: 0, // mes 0-11
   setores: [], set: {}, setor: "", cfg: null,
   medicos: [], med: {}, fixos: [], plant: {}, trocas: [], log: [],
   eu: "", tab: "escala", carregado: false
 };
 const store = { get(k){ try { return localStorage.getItem(k) || ""; } catch(e) { return ""; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e) {} } };
-S.eu = store.get("escala_eu");
 S.vista = store.get("escala_vista") || "cal";
-S.setor = new URLSearchParams(location.search).get("setor") || store.get("escala_setor");
+{ const q = new URLSearchParams(location.search); S.token = q.get("h") || ""; S.setor = q.get("setor") || store.get("escala_setor"); if (!S.token && q.get("setor")) S.setorLegado = q.get("setor"); }
+/* hospitais que este aparelho já abriu (para o médico trocar de hospital rápido) */
+function meusHosp(){ try { return JSON.parse(store.get("escala_hosps") || "[]"); } catch(e) { return []; } }
+function salvarHosps(l){ store.set("escala_hosps", JSON.stringify(l)); }
+function hospSalvo(token){ return meusHosp().find(x => x.token === token); }
+function lembrarHosp(){
+  const l = meusHosp(); let e = l.find(x => x.token === S.hosp.token);
+  if (!e) { e = {token:S.hosp.token}; l.push(e); }
+  e.nome = S.hosp.nome; e.visto = Date.now(); salvarHosps(l); store.set("escala_ultimo", S.hosp.token); return e;
+}
+const soDig = x => String(x || "").replace(/\D/g, "");
 { const h = new Date(); S.ano = h.getFullYear(); S.mes = h.getMonth(); }
 
 /* ---------- utilidades ---------- */
@@ -330,8 +384,11 @@ function nome(id){ return S.med[id]?.nome || "—"; }
 function nomeSetor(id){ return S.set[id]?.nome || "—"; }
 function hue(id){ let h = 0; for (const c of String(id)) h = (h*31 + c.charCodeAt(0)) % 360; return h; }
 function toast(msg){ const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(()=>t.hidden = true, 4000); }
-function por(){ return S.coord ? `Coordenação${S.eu ? " ("+nome(S.eu)+")" : ""}` : (S.eu ? nome(S.eu) : "Anônimo"); }
-function linkSetor(id){ const u = new URL(location.href); u.hash = ""; u.search = id ? "?setor=" + id : ""; return u.toString(); }
+function por(){ return S.coord && S.conta ? `${S.conta.nome} (coordenação)` : (S.eu ? nome(S.eu) : "Anônimo"); }
+function linkHosp(token, setor){ const u = new URL(location.href); u.hash = ""; u.search = "?h=" + (token || S.token) + (setor ? "&setor=" + setor : ""); return u.toString(); }
+function linkSetor(id){ return linkHosp(S.token, id); }
+function linkConvite(tk){ const u = new URL(location.href); u.search = ""; u.hash = "convite=" + tk; return u.toString(); }
+function descMed(m){ return [m.crm ? "CRM " + m.crm : "", m.rqe ? "RQE " + m.rqe : "", m.especialidade || ""].filter(Boolean).join(" · "); }
 
 function cfgDe(s){ return (S.set[s] && S.set[s].dados) || MODELO; }
 function turno(t, s){ return cfgDe(s || S.setor).turnos[t]; }
@@ -418,54 +475,149 @@ async function carregar(){
   carregando = {};
   try {
     const ini = iso(S.ano,S.mes,1), fim = addDias(iso(S.ano,S.mes,diasNoMes(S.ano,S.mes)), 1), iniPrev = addDias(ini,-1);
-    const [st, m, f, p, t, l] = await Promise.all([
-      sb.from("escala_setores").select("*").order("ordem").order("nome"),
-      sb.from("escala_medicos").select("*").order("nome"),
-      sb.from("escala_fixos").select("*"),
-      sb.from("escala_plantoes").select("*").gte("data", iniPrev).lte("data", fim),
-      sb.from("escala_trocas").select("*").eq("status","pendente").order("criado_em"),
-      sb.from("escala_log").select("*").order("em",{ascending:false}).limit(150)
-    ]);
-    const err = [st,m,f,p,t,l].find(r => r.error);
-    if (err) throw err.error;
-    S.setores = st.data; S.set = Object.fromEntries(st.data.map(x => [x.id, x]));
+    const { data:D, error } = await sb.rpc("escala_carregar", {p_token:S.token || null, p_setor:S.setorLegado || null, p_ini:iniPrev, p_fim:fim});
+    if (error) throw error;
+    const trocou = !S.hosp || S.hosp.id !== D.hospital.id;
+    S.hosp = D.hospital; S.token = D.hospital.token; S.coord = D.papel === "coord";
+    if (S.setorLegado) { S.setor = S.setorLegado; S.setorLegado = ""; }
+    S.setores = D.setores; S.set = Object.fromEntries(D.setores.map(x => [x.id, x]));
     if (!S.set[S.setor] || (!S.set[S.setor].ativo && !S.coord)) S.setor = (setoresAtivos()[0] || S.setores[0] || {}).id || "";
     S.cfg = S.setor ? cfgDe(S.setor) : null;
-    S.medicos = m.data; S.med = Object.fromEntries(m.data.map(x => [x.id, x]));
-    S.fixos = f.data; S.plant = Object.fromEntries(p.data.map(x => [k(x.setor_id,x.data,x.turno,x.vaga), x]));
-    S.trocas = t.data; S.log = l.data; S.carregado = true; _fl = feriadosLocais();
+    S.medicos = D.medicos; S.med = Object.fromEntries(D.medicos.map(x => [x.id, x]));
+    S.fixos = D.fixos; S.plant = Object.fromEntries(D.plantoes.map(x => [k(x.setor_id,x.data,x.turno,x.vaga), x]));
+    S.trocas = D.trocas; S.log = D.log; S.carregado = true; _fl = feriadosLocais();
+    const e = lembrarHosp();
+    if (trocou) {
+      S.eu = e.eu && S.med[e.eu] ? e.eu : "";
+      if (!S.eu) { // reconhece o médico pelo CRM de outro hospital já usado neste aparelho
+        const old = store.get("escala_eu"); const crms = meusHosp().map(x => soDig(x.crm)).filter(Boolean);
+        const achou = S.medicos.find(m => m.ativo && ((old && m.id === old) || (soDig(m.crm) && crms.includes(soDig(m.crm)))));
+        if (achou) { S.eu = achou.id; lembrarEu(); if (!S.coord) toast(`Bem-vindo, ${achou.nome}. Mostrando seus plantões neste hospital.`); }
+      }
+      tempoReal();
+    }
+    const u = new URL(location.href); const alvo = "?h=" + S.token + (S.setor ? "&setor=" + S.setor : "");
+    if (u.search !== alvo) { u.search = alvo; history.replaceState(null, "", u.toString()); }
     render();
   } catch(e) {
-    console.error(e); $("grade").innerHTML = `<div class="empty" style="padding:16px">Não foi possível carregar a escala. Verifique a internet e recarregue a página.</div>`;
+    console.error(e);
+    const msg = /LINK:/.test(e.message || "") ? (e.message.replace(/^.*LINK:\s*/,"")) : /could not find the function|schema cache/i.test(e.message || "") ? "O sistema está sendo atualizado. Tente de novo em alguns minutos." : "Não foi possível carregar a escala. Verifique a internet e recarregue a página.";
+    if (/LINK:/.test(e.message || "")) salvarHosps(meusHosp().filter(x => x.token !== S.token));
+    if (!S.carregado) telaInicio(msg); else toast(msg);
   } finally {
     const again = carregando.again; carregando = null; if (again) carregar();
   }
 }
+function lembrarEu(){ const l = meusHosp(); const e = l.find(x => x.token === S.token); if (e) { e.eu = S.eu; e.crm = S.med[S.eu]?.crm || ""; salvarHosps(l); } }
 async function rpc(fn, args, ok){
   const { data, error } = await sb.rpc(fn, args);
-  if (error) { toast(/could not find the function/i.test(error.message) ? "Excluir ainda não está ativado no banco. Em breve." : error.message.replace(/^CONFLITO:\s*/,"")); await carregar(); return false; }
+  if (error) { toast(/could not find the function/i.test(error.message) ? "Função ainda não ativada no banco. Em breve." : error.message.replace(/^CONFLITO:\s*/,"")); await carregar(); return false; }
   if (ok) toast(ok);
   await carregar(); return data ?? true;
 }
-let rtTimer;
+let rtTimer, canal = null;
 function tempoReal(){
-  const ch = sb.channel("escala");
-  ["escala_setores","escala_medicos","escala_fixos","escala_plantoes","escala_trocas"].forEach(tb =>
-    ch.on("postgres_changes", {event:"*", schema:"public", table:tb}, () => { clearTimeout(rtTimer); rtTimer = setTimeout(carregar, 400); }));
-  ch.subscribe(st => { const el = $("status"); const on = st === "SUBSCRIBED"; el.classList.toggle("on", on); el.lastElementChild.textContent = on ? "ao vivo" : "reconectando…"; });
+  if (canal) sb.removeChannel(canal);
+  canal = sb.channel("escala-" + S.hosp.id).on("broadcast", {event:"mudou"}, () => { clearTimeout(rtTimer); rtTimer = setTimeout(carregar, 400); });
+  canal.subscribe(st => { const el = $("status"); const on = st === "SUBSCRIBED"; el.classList.toggle("on", on); el.lastElementChild.textContent = on ? "ao vivo" : "atualiza a cada minuto"; });
+}
+setInterval(() => { if (!document.hidden && S.hosp && !$("dlg").open) carregar(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.hosp) carregar(); });
+
+/* ---------- conta (coordenação) ---------- */
+async function carregarConta(){
+  const { data:{ session } } = await sb.auth.getSession();
+  if (!session) { S.conta = null; return null; }
+  const { data, error } = await sb.rpc("escala_minha_conta");
+  S.conta = error ? null : data;
+  return S.conta;
+}
+function abrirLogin(msg, usr){
+  $("sheet").innerHTML = `<h3>Entrar na coordenação</h3>
+    <form class="stack" id="fLogin">${msg ? `<div class="errbox">${esc(msg)}</div>` : ""}
+      <label>Usuário<input id="lgU" value="${esc(usr || "")}" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label>Senha<input id="lgS" type="password" autocomplete="current-password" required></label>
+      <button class="btn primary">Entrar</button>
+      <p class="note" style="margin:0">Não tem usuário? Peça ao administrador um link de convite. Esqueceu a senha? Peça um link de nova senha ao administrador.</p></form>`;
+  if (!$("dlg").open) $("dlg").showModal();
+  setTimeout(() => (usr ? $("lgS") : $("lgU")).focus(), 50);
+}
+async function entrar(usuario, senha){
+  const u = usuario.trim().toLowerCase();
+  const { error } = await sb.auth.signInWithPassword({ email: u + DOMINIO, password: senha });
+  if (error) return /invalid/i.test(error.message) ? "Usuário ou senha incorretos." : error.message;
+  const c = await carregarConta();
+  if (!c) { await sb.auth.signOut(); return "Este usuário não tem acesso à escala."; }
+  return "";
+}
+async function aposEntrar(){
+  const c = S.conta; toast(`Olá, ${c.nome}.`);
+  const meus = c.hospitais.map(h => h.token);
+  if (!S.token || !meus.includes(S.token)) { const ult = store.get("escala_coord_hosp"); S.token = meus.includes(ult) ? ult : (meus[0] || ""); }
+  S.hosp = null; S.carregado = false;
+  if (!S.token) return telaInicio();
+  mostrarApp(); await carregar(); abrirAba("coord");
+}
+async function sair(){ await sb.auth.signOut(); S.conta = null; S.hosp = null; S.carregado = false; if (S.tab === "coord") abrirAba("escala"); toast("Você saiu da coordenação."); carregar(); }
+function trocarHosp(token){ if (!token || token === S.token) return; S.token = token; S.hosp = null; S.setor = ""; if (S.conta) store.set("escala_coord_hosp", token); carregar(); }
+
+/* telas fora da escala: início (sem link) e convite */
+function mostrarApp(){ $("telaFora").hidden = true; $("app").hidden = false; $("hdr").hidden = false; }
+function mostrarFora(html){ $("app").hidden = true; $("hdr").hidden = true; const t = $("telaFora"); t.hidden = false; t.innerHTML = `<div class="tela">${html}</div>`; }
+function telaInicio(msg){
+  const salvos = meusHosp().sort((a,b) => (b.visto||0) - (a.visto||0));
+  const c = S.conta;
+  mostrarFora(`<div class="card"><h1>Escala de Plantões</h1>${msg ? `<div class="errbox" style="margin:8px 0">${esc(msg)}</div>` : ""}
+      <p class="sub">Médico: abra o link do hospital que a coordenação enviou no grupo. Depois de aberto uma vez, ele fica guardado aqui.</p>
+      ${salvos.length ? `<div class="list">${salvos.map(h => `<div class="li"><div class="grow"><b>${esc(h.nome)}</b></div><button class="btn small primary" data-abrirh="${esc(h.token)}">Abrir escala</button></div>`).join("")}</div>` : ""}</div>
+    ${c ? `<div class="card"><h2>Olá, ${esc(c.nome)}</h2>${c.hospitais.length ? `<div class="list">${c.hospitais.map(h => `<div class="li"><div class="grow"><b>${esc(h.nome)}</b></div><button class="btn small primary" data-abrirh="${esc(h.token)}">Abrir</button></div>`).join("")}</div>` : `<p class="sub">Você ainda não está em nenhum hospital.</p>`}
+      ${c.admin ? `<form class="form" id="fHospNovo" style="margin-top:10px"><label>Nome do hospital<input id="hnNome" required maxlength="80" placeholder="Hospital São Lucas"></label><button class="btn primary">Criar hospital</button></form>` : ""}
+      <p style="margin:10px 0 0"><button class="linkbtn" data-a2="sair">Sair</button></p></div>`
+    : `<div class="card"><h2>Coordenação</h2><form class="stack" id="fLogin2">
+      <label>Usuário<input id="lgU2" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label>Senha<input id="lgS2" type="password" autocomplete="current-password" required></label>
+      <button class="btn primary">Entrar</button></form></div>`}`);
+}
+async function telaConvite(tk){
+  mostrarFora(`<div class="card"><p class="sub">Abrindo convite…</p></div>`);
+  const { data:c, error } = await sb.rpc("escala_convite_info", {p_token: tk});
+  if (error || !c || !c.valido) { mostrarFora(`<div class="card"><h1>Link de convite</h1><div class="errbox">Este link já foi usado ou expirou. Peça um novo link a quem enviou.</div><p style="margin-top:12px"><a href="${esc(location.pathname)}">Ir para a escala</a></p></div>`); return; }
+  const senha = c.tipo === "senha";
+  const titulo = senha ? "Criar nova senha" : c.tipo === "admin" ? "Criar acesso de administrador geral" : `Criar acesso de coordenador`;
+  mostrarFora(`<div class="card"><h1>${titulo}</h1>
+    ${c.hospital ? `<p class="sub">Hospital: <b>${esc(c.hospital)}</b></p>` : ""}
+    <p class="sub">${senha ? `Seu usuário é <b>${esc(c.usuario)}</b>. Escolha a nova senha.` : "Escolha o usuário e a senha que você vai usar para entrar. Este link só funciona uma vez."}</p>
+    <form class="stack" id="fConvite" data-tk="${esc(tk)}" data-tipo="${esc(c.tipo)}" data-usuario="${esc(c.usuario || "")}">
+      <div id="cvErr"></div>
+      ${senha ? "" : `<label>Seu nome<input id="cvNome" required maxlength="80" placeholder="Dra. Ana Souza" autocomplete="name"></label>
+      <label>Usuário (para entrar)<input id="cvUser" required maxlength="30" autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="ana.souza"></label>
+      <p class="note" style="margin:-4px 0 0">Letras sem acento, números, ponto ou traço. Sem espaços.</p>`}
+      <label>Senha<input id="cvS1" type="password" required minlength="6" autocomplete="new-password"></label>
+      <label>Repita a senha<input id="cvS2" type="password" required minlength="6" autocomplete="new-password"></label>
+      <button class="btn primary">${senha ? "Salvar nova senha" : "Criar meu acesso"}</button></form></div>`);
+  const u = $("cvUser"); if (u) u.oninput = () => { const v = semAcento(u.value).replace(/\s+/g, ".").replace(/[^a-z0-9._-]/g, ""); if (v !== u.value) u.value = v; };
 }
 
 /* ---------- render ---------- */
 function render(){
   if (!S.carregado) return;
-  $("modoLbl").textContent = S.coord ? "Modo coordenação · escala médica" : "Escala médica";
+  mostrarApp();
+  $("modoLbl").textContent = S.coord ? "Coordenação · escala médica" : "Escala médica";
   $("mesLbl").textContent = `${MESES[S.mes]} ${S.ano}`;
-  $("tabCoord").hidden = !S.coord;
+  $("tabCoord").hidden = !S.coord; $("tabMeus").hidden = !S.eu;
+  if (!S.coord && S.tab === "coord") abrirAba("escala");
+  if (!S.eu && S.tab === "meus") abrirAba("escala");
+  // hospital: lista da conta (coordenação) ou hospitais já abertos neste aparelho (médico)
+  const hl = S.conta ? S.conta.hospitais.map(h => ({token:h.token, nome:h.nome})) : meusHosp().sort((a,b) => a.nome.localeCompare(b.nome));
+  if (!hl.some(h => h.token === S.token)) hl.unshift({token:S.token, nome:S.hosp.nome});
+  $("hospBox").innerHTML = hl.length > 1 ? `<span aria-hidden="true">🏥</span><select id="hospSel" aria-label="Hospital">${hl.map(h => `<option value="${esc(h.token)}" ${h.token===S.token?"selected":""}>${esc(h.nome)}</option>`).join("")}</select>`
+    : `<span aria-hidden="true">🏥</span><span>${esc(S.hosp.nome)}</span>`;
+  $("acctBox").innerHTML = S.conta ? `<span>${esc(S.conta.nome)}</span><button class="linkbtn" data-a2="sair">Sair</button>` : `<button class="linkbtn" data-a2="entrar">Coordenação: entrar</button>`;
   // setor
   const ss = $("setorSel"); const lista = S.coord ? S.setores : setoresAtivos();
   ss.innerHTML = lista.length ? lista.map(x => `<option value="${x.id}">${esc(x.nome)}${x.ativo ? "" : " (arquivado)"}</option>`).join("") : `<option value="">Nenhum setor cadastrado</option>`;
   ss.value = S.setor;
-  document.title = S.setor ? `Escala · ${nomeSetor(S.setor)}` : "Escala de Plantões";
+  document.title = S.setor ? `Escala · ${nomeSetor(S.setor)} · ${S.hosp.nome}` : `Escala · ${S.hosp.nome}`;
   if (S.setor) store.set("escala_setor", S.setor);
   // "você é": equipe do setor (mantém o nome escolhido mesmo se for de outro setor)
   const sel = $("eu"); const eqp = S.setor ? equipe() : S.medicos.filter(m => m.ativo);
@@ -475,11 +627,11 @@ function render(){
   sel.value = S.eu; $("whoWrap").classList.toggle("need", !S.eu && !S.coord && !!S.setor);
   if (!S.setor) {
     $("resumo").innerHTML = ""; $("grade").innerHTML = `<div class="empty" style="padding:16px">${S.coord ? "Crie o primeiro setor na aba <b>Coordenação</b>." : "Nenhum setor cadastrado ainda. Aguarde a coordenação."}</div>`;
-    ["p-vagas","p-horas","p-trocas","p-historico"].forEach(id => $(id).innerHTML = `<div class="card"><p class="sub">Nenhum setor cadastrado ainda.</p></div>`);
+    ["p-meus","p-vagas","p-horas","p-trocas","p-historico"].forEach(id => $(id).innerHTML = `<div class="card"><p class="sub">Nenhum setor cadastrado ainda.</p></div>`);
     if (S.coord) { renderCoord(); abrirAba("coord"); }
     return;
   }
-  renderEscala(); renderVagas(); renderHoras(); renderTrocas(); renderHist(); if (S.coord) renderCoord();
+  renderEscala(); renderMeus(); renderVagas(); renderHoras(); renderTrocas(); renderHist(); if (S.coord) renderCoord();
   document.documentElement.style.setProperty("--hh", $("hdr").offsetHeight + "px");
 }
 
@@ -552,6 +704,17 @@ function renderEscala(){
     });
   }
   $("grade").innerHTML = h;
+}
+
+function renderMeus(){
+  if (!S.eu) { $("p-meus").innerHTML = ""; return; }
+  const hoje = hojeIso(), out = [];
+  diasMes().forEach(d => TURNOS.forEach(t => setoresAtivos().forEach(x => { for (let v=1; v<=vagas(x.id,t); v++){ const e = efetivo(d,t,v,x.id); if (e.medico === S.eu) out.push({d,t,v,s:x.id,e}); } })));
+  const tot = out.reduce((a,x) => a + horasTurno(x.t,x.s), 0);
+  const outros = meusHosp().filter(h => h.token !== S.token);
+  $("p-meus").innerHTML = `<div class="card"><h2>Meus plantões · ${esc(S.hosp.nome)} · ${MESES[S.mes]}</h2><p class="sub">${esc(nome(S.eu))} · ${out.length} plantões · <b>${tot}h</b> neste hospital.</p>
+    <div class="list">${out.map(x => `<div class="li" style="${x.d<hoje?"opacity:.55":""}"><div class="grow"><b>${esc(slotTxt(x.d,x.t,x.v,x.s))}</b> <span class="meta">${esc(turno(x.t,x.s).inicio)}–${esc(turno(x.t,x.s).fim)} · ${esc(nomeSetor(x.s))}${x.e.ofertado?" · oferecido para repasse":""}${x.e.fixo?" · ↻ fixo":""}</span></div>${x.s===S.setor && x.d>=hoje ? `<button class="btn small" data-s="${x.d}|${x.t}|${x.v}">Abrir</button>` : ""}</div>`).join("") || `<div class="empty">Nenhum plantão seu neste mês.</div>`}</div></div>
+    ${outros.length ? `<div class="card"><h2>Seus outros hospitais</h2><p class="sub">Toque para ver a sua escala lá. Seu nome é reconhecido pelo CRM.</p><div class="list">${outros.map(h => `<div class="li"><div class="grow"><b>${esc(h.nome)}</b></div><button class="btn small primary" data-abrirh="${esc(h.token)}">Ver meus plantões lá</button></div>`).join("")}</div></div>` : ""}`;
 }
 
 function slotTxt(d,t,v,s){ s = s || S.setor; return `${DOWC[dowOf(d)]} ${fmtBR(d)} · ${turno(t,s).nome}${vagas(s,t)>1 ? " · vaga "+v : ""}`; }
@@ -627,18 +790,32 @@ function renderCoord(){
   const fixosAtivos = S.fixos.filter(f => f.setor_id === S.setor && (!f.fim || f.fim >= iso(S.ano,S.mes,1)));
   const nomesSet = m => (m.setores||[]).filter(id => S.set[id]).map(id => `<span class="chip">${esc(nomeSetor(id))}</span>`).join("") || `<span class="chip">sem setor</span>`;
   const temSetor = !!S.setor;
+  const c = S.conta || {hospitais:[]}; const hc = c.hospitais.find(h => h.id === S.hosp.id) || {coords:[], convites:[]};
+  const fimConv = x => new Date(x.expira_em).toLocaleDateString("pt-BR");
+  const outrosUsers = (c.usuarios || []).filter(u => !hc.coords.some(k => k.user_id === u.user_id));
   $("p-coord").innerHTML = `
+  <div class="card"><h2>Coordenadores · ${esc(S.hosp.nome)}</h2><p class="sub">Cada coordenador entra com o próprio usuário e senha e só vê este hospital. Para incluir alguém, gere um link de convite e envie para a pessoa: ela escolhe o usuário e a senha. O link funciona uma única vez e vale 7 dias.</p>
+    <div class="list">${hc.coords.map(u => `<div class="li"><div class="grow"><b>${esc(u.nome)}</b> <span class="meta">usuário: ${esc(u.usuario)}</span></div>${c.admin ? `<button class="btn small" data-novasenha="${u.user_id}">Link de nova senha</button>` : ""}<button class="btn small danger" data-rmcoord="${u.user_id}">Remover</button></div>`).join("") || `<div class="empty">Nenhum coordenador ainda${c.admin ? " (você entra como administrador geral)" : ""}.</div>`}
+    ${hc.convites.map(x => `<div class="li"><div class="grow">Convite aberto <span class="meta">vale até ${fimConv(x)}</span></div><button class="btn small" data-enviaconv="${esc(x.token)}">Enviar de novo</button><button class="btn small danger" data-cancconv="${esc(x.token)}">Cancelar</button></div>`).join("")}</div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-a2="convidar">Gerar link de convite</button>
+    ${c.admin && outrosUsers.length ? `<select id="addCoordSel" style="padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface)"><option value="">Incluir quem já tem usuário…</option>${outrosUsers.map(u => `<option value="${u.user_id}">${esc(u.nome)} (${esc(u.usuario)})</option>`).join("")}</select>` : ""}</div></div>
+
+  ${c.admin ? `<div class="card"><h2>Hospitais · administrador geral</h2><p class="sub">Só você vê este quadro. Crie um hospital e convide o coordenador dele. Cada hospital tem escala, setores, médicos e links próprios.</p>
+    <form class="form" id="fHosp"><label>Nome do novo hospital<input id="hNome" required maxlength="80" placeholder="Hospital São Lucas"></label><button class="btn primary">Criar hospital</button></form>
+    <div class="list" style="margin-top:10px">${c.hospitais.map(h => `<div class="li"><div class="grow"><b>${esc(h.nome)}</b>${h.id===S.hosp.id?' <span class="tag">aberto agora</span>':""}${h.ativo?"":' <span class="tag">desativado</span>'}<div class="meta">${h.coords.length} coordenador(es)</div></div>
+      ${h.id!==S.hosp.id?`<button class="btn small" data-abrirh="${esc(h.token)}">Abrir</button>`:""}<button class="btn small" data-renh="${h.id}">Renomear</button><button class="btn small danger" data-delh="${h.id}">Excluir</button></div>`).join("")}</div></div>` : ""}
+
   <div class="card"><h2>Setores</h2><p class="sub">Cada setor tem sua própria escala, turnos, vagas e link. Os médicos são cadastrados uma vez e podem atuar em vários setores.</p>
     <form class="form" id="fSetor"><label>Nome do setor<input id="sNome" required maxlength="80" placeholder="UTI Adulto"></label><span class="vlbl">Plantonistas em cada turno:</span>${selVagas("sV")}<button class="btn primary">Criar setor</button></form>
     <div class="list" style="margin-top:10px">${S.setores.map(x => `<div class="li"><div class="grow"><b>${esc(x.nome)}</b>${x.id===S.setor?' <span class="chip">aberto agora</span>':""}${x.ativo?"":' <span class="chip">arquivado</span>'}<div class="meta">${equipe(x.id).length} médicos · ${esc(vagasTxt(x.id))}</div></div>
       ${x.id!==S.setor?`<button class="btn small" data-irsetor="${x.id}">Abrir</button>`:""}<button class="btn small" data-copylink="${x.id}">Copiar link</button><button class="btn small" data-edset="${x.id}">Editar</button><button class="btn small ${x.ativo?"danger":""}" data-arq="${x.id}">${x.ativo?"Arquivar":"Reativar"}</button><button class="btn small danger" data-delset="${x.id}">Excluir</button></div>`).join("") || `<div class="empty">Nenhum setor ainda. Crie o primeiro acima.</div>`}</div></div>
 
-  ${temSetor ? `<div class="card"><h2>Link para os médicos · ${esc(nomeSetor(S.setor))}</h2><p class="sub">Envie este link no grupo do setor. Cada médico escolhe o próprio nome e já pode assumir vagas, oferecer e trocar plantões. O endereço com <code>#coordenacao</code> no final é só seu: não compartilhe.</p>
+  ${temSetor ? `<div class="card"><h2>Link para os médicos · ${esc(nomeSetor(S.setor))}</h2><p class="sub">Envie este link no grupo do setor. Ele só abre a escala de <b>${esc(S.hosp.nome)}</b>. Cada médico escolhe o próprio nome e já pode assumir vagas, oferecer e trocar plantões. Quem trabalha em mais de um hospital troca de hospital no topo da tela.</p>
     <div class="linkbox"><code id="lnk">${esc(linkSetor(S.setor))}</code><button class="btn small primary" id="copiaLink">Copiar link</button></div></div>` : ""}
 
   <div class="card"><h2>Médicos</h2><p class="sub">Você pode cadastrar o médico sem setor e incluir depois. Toque em "Editar" para escolher em quais setores o médico trabalha. Ao sair de um setor ou ser desativado, os plantões fixos dele naquele setor são encerrados a partir deste mês.</p>
-    <form class="form" id="fMed"><label>Nome<input id="mNome" required maxlength="80" placeholder="Dra. Ana Souza"></label><label>CRM<input id="mCrm" maxlength="20"></label><label>Telefone<input id="mTel" maxlength="20"></label><label>Setor<select id="mSet"><option value="">Nenhum setor</option>${setoresAtivos().map(x => `<option value="${x.id}" ${x.id===S.setor?"selected":""}>${esc(x.nome)}</option>`).join("")}</select></label><button class="btn primary">Adicionar médico</button></form>
-    <div class="list" style="margin-top:10px">${S.medicos.map(m => `<div class="li"><div class="grow"><span class="dot" style="--h:${hue(m.id)}"></span><b>${esc(m.nome)}</b> <span class="meta">${esc(m.crm||"")} ${esc(m.telefone||"")} ${m.ativo?"":"· inativo"}</span><div class="chips">${nomesSet(m)}</div></div>
+    <form class="form" id="fMed"><label>Nome<input id="mNome" required maxlength="80" placeholder="Dra. Ana Souza"></label><label>CRM<input id="mCrm" maxlength="20" inputmode="numeric"></label><label>RQE<input id="mRqe" maxlength="20" inputmode="numeric"></label><label>Especialidade<input id="mEsp" maxlength="60" list="espLista" placeholder="Pediatria"></label><label>Telefone<input id="mTel" maxlength="20" inputmode="tel"></label><label>Setor<select id="mSet"><option value="">Nenhum setor</option>${setoresAtivos().map(x => `<option value="${x.id}" ${x.id===S.setor?"selected":""}>${esc(x.nome)}</option>`).join("")}</select></label><button class="btn primary">Adicionar médico</button></form>
+    <div class="list" style="margin-top:10px">${S.medicos.map(m => `<div class="li"><div class="grow"><span class="dot" style="--h:${hue(m.id)}"></span><b>${esc(m.nome)}</b> <span class="meta">${esc(descMed(m))}${m.telefone ? " · " + esc(m.telefone) : ""}${m.ativo?"":" · inativo"}</span><div class="chips">${nomesSet(m)}</div></div>
       <button class="btn small" data-ed="${m.id}">Editar</button><button class="btn small ${m.ativo?"danger":""}" data-at="${m.id}">${m.ativo?"Desativar":"Reativar"}</button><button class="btn small danger" data-delmed="${m.id}">Excluir</button></div>`).join("") || `<div class="empty">Cadastre o primeiro médico acima.</div>`}</div></div>
 
   ${temSetor ? `<div class="card"><h2>Plantões fixos · ${esc(nomeSetor(S.setor))}</h2><p class="sub">Para criar: na escala, toque no plantão, escolha o médico e marque "Repetir todo mês". A regra segue a posição na semana (ex.: 1ª segunda-feira), não a data.</p>
@@ -696,7 +873,7 @@ function abrir(d,t,v){
   if ($("cMed")) {
     const eq = equipe(), ids = new Set(eq.map(m => m.id));
     const outros = S.medicos.filter(m => !ids.has(m.id) && (m.ativo || m.id === e.medico));
-    const itens = [{id:"", label:"— vago —"}].concat(eq.map(m => ({id:m.id, label:m.nome})),
+    const itens = [{id:"", label:"— vago —"}].concat(eq.map(m => ({id:m.id, label:m.nome + (m.especialidade ? " · " + m.especialidade : "")})),
       outros.map(m => ({id:m.id, label:m.nome + ((m.setores||[]).filter(id => S.set[id]).length ? " (outro setor)" : " (sem setor)")})));
     buscaSel($("cBusca"), $("cMed"), itens, e.medico || "");
   }
@@ -727,7 +904,7 @@ function plantoesDe(filtro){
 
 async function acao(a){
   const [d,t,vs] = $("sheet").dataset.slot.split("|"); const v = +vs; const e = efetivo(d,t,v); const eu = S.eu;
-  const base = {p_setor:S.setor, p_data:d, p_turno:t, p_vaga:v};
+  const base = {p_token:S.token, p_setor:S.setor, p_data:d, p_turno:t, p_vaga:v};
   if (a === "assumir" || a === "assumirRep") {
     const ok = await rpc("escala_alterar", {...base, p_novo:eu, p_esperado:e.medico, p_por:por(), p_acao: a==="assumir" ? "assumiu vaga" : "assumiu repasse"}, "Plantão registrado no seu nome.");
     if (ok) $("dlg").close();
@@ -754,7 +931,7 @@ async function acao(a){
   }
 }
 async function proporTroca(meu, dele){
-  const { error } = await sb.rpc("escala_troca_propor", {p_setor:S.setor, p_de:S.eu, p_para:dele.m, p_a_data:meu.d, p_a_turno:meu.t, p_a_vaga:meu.v, p_b_data:dele.d, p_b_turno:dele.t, p_b_vaga:dele.v, p_por:por()});
+  const { error } = await sb.rpc("escala_troca_propor", {p_token:S.token, p_setor:S.setor, p_de:S.eu, p_para:dele.m, p_a_data:meu.d, p_a_turno:meu.t, p_a_vaga:meu.v, p_b_data:dele.d, p_b_turno:dele.t, p_b_vaga:dele.v, p_por:por()});
   if (error) { toast(error.message.replace(/^CONFLITO:\s*/,"")); return carregar(); }
   $("dlg").close(); toast(`Pedido enviado para ${nome(dele.m)}. A pessoa aceita na aba Trocas.`); carregar();
 }
@@ -860,7 +1037,7 @@ function csv(){
 async function copiar(txt, ok){ try { await navigator.clipboard.writeText(txt); toast(ok); } catch(e) { const ta = document.createElement("textarea"); ta.value = txt; document.body.append(ta); ta.select(); try { document.execCommand("copy"); toast(ok); } catch(_) { toast("Não consegui copiar. Selecione e copie manualmente."); } ta.remove(); } }
 
 /* ---------- eventos ---------- */
-function setEu(id){ S.eu = id; store.set("escala_eu", id); render(); }
+function setEu(id){ S.eu = id; store.set("escala_eu", id); lembrarEu(); render(); }
 function irSetor(id){
   S.setor = id; S.cfg = cfgDe(id);
   const u = new URL(location.href); u.search = "?setor=" + id; history.replaceState(null, "", u.toString());
@@ -884,15 +1061,55 @@ $("imprimir").onclick = () => window.print();
 $("dlgX").onclick = () => $("dlg").close();
 $("dlg").addEventListener("click", e => { if (e.target === $("dlg")) $("dlg").close(); });
 document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => abrirAba(b.dataset.tab));
-document.addEventListener("change", ev => { if (ev.target.id === "histSo") renderHist(); });
+document.addEventListener("change", async ev => {
+  if (ev.target.id === "histSo") renderHist();
+  if (ev.target.id === "hospSel") trocarHosp(ev.target.value);
+  if (ev.target.id === "addCoordSel" && ev.target.value) { const { error } = await sb.rpc("escala_add_coord", {p_user:ev.target.value, p_hospital:S.hosp.id}); if (error) toast(error.message); else toast("Coordenador incluído neste hospital."); await carregarConta(); render(); }
+});
+function mostrarConvite(tk, titulo, texto){
+  const link = linkConvite(tk);
+  $("sheet").innerHTML = `<h3>${esc(titulo)}</h3><p class="note" style="margin:0">${esc(texto)}</p>
+    <div class="linkbox"><code id="cvLink">${esc(link)}</code></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" id="cvCopiar">Copiar link</button>
+    <a class="btn" style="text-decoration:none;color:var(--ink)" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(texto + "\n" + link)}">Enviar pelo WhatsApp</a></div>`;
+  if (!$("dlg").open) $("dlg").showModal();
+  $("cvCopiar").onclick = () => copiar(link, "Link copiado.");
+}
+async function acaoConta(a){
+  if (a === "entrar") return abrirLogin();
+  if (a === "sair") return sair();
+  if (a === "convidar") {
+    const { data:tk, error } = await sb.rpc("escala_criar_convite", {p_tipo:"coord", p_hospital:S.hosp.id, p_user:null});
+    if (error) return toast(error.message);
+    await carregarConta(); render();
+    mostrarConvite(tk, "Convite de coordenador", `Convite para coordenar a escala de ${S.hosp.nome}. Abra o link, escolha seu usuário e senha (o link só funciona uma vez):`);
+  }
+}
 document.addEventListener("click", async ev => {
+  const a2 = ev.target.closest("[data-a2]"); if (a2) { a2.disabled = true; try { await acaoConta(a2.dataset.a2); } finally { a2.disabled = false; } return; }
+  const ah = ev.target.closest("[data-abrirh]"); if (ah) { const tk = ah.dataset.abrirh; if ($("app").hidden) { S.token = tk; S.hosp = null; S.carregado = false; if (S.conta) store.set("escala_coord_hosp", tk); carregar(); } else { trocarHosp(tk); window.scrollTo(0,0); } return; }
+  const ec = ev.target.closest("[data-enviaconv]"); if (ec) return mostrarConvite(ec.dataset.enviaconv, "Convite de coordenador", `Convite para coordenar a escala de ${S.hosp.nome}. Abra o link, escolha seu usuário e senha (o link só funciona uma vez):`);
+  const cc = ev.target.closest("[data-cancconv]"); if (cc) { const { error } = await sb.rpc("escala_cancelar_convite", {p_token:cc.dataset.cancconv}); if (error) toast(error.message); else toast("Convite cancelado."); await carregarConta(); render(); return; }
+  const ns = ev.target.closest("[data-novasenha]"); if (ns) { const u = (S.conta.usuarios||[]).find(x => x.user_id === ns.dataset.novasenha);
+    const { data:tk, error } = await sb.rpc("escala_criar_convite", {p_tipo:"senha", p_hospital:null, p_user:ns.dataset.novasenha}); if (error) return toast(error.message);
+    return mostrarConvite(tk, `Nova senha para ${u ? u.nome : "coordenador"}`, `Link para criar uma nova senha na escala (usuário: ${u ? u.usuario : ""}). Vale 2 dias e só funciona uma vez:`); }
+  const rc = ev.target.closest("[data-rmcoord]"); if (rc) { const hc = S.conta.hospitais.find(h => h.id === S.hosp.id); const u = hc && hc.coords.find(x => x.user_id === rc.dataset.rmcoord);
+    confirmar("Remover coordenador", `Remover <b>${esc(u ? u.nome : "")}</b> da coordenação de <b>${esc(S.hosp.nome)}</b>? Se a pessoa não coordenar nenhum outro hospital, o usuário dela é apagado.`, "Remover",
+      async () => { const { error } = await sb.rpc("escala_remover_coord", {p_user:rc.dataset.rmcoord, p_hospital:S.hosp.id}); if (error) toast(error.message); else toast("Coordenador removido."); await carregarConta(); if (!S.conta) { S.coord = false; } carregar(); }); return; }
+  const rh = ev.target.closest("[data-renh]"); if (rh) { const h = S.conta.hospitais.find(x => x.id === rh.dataset.renh);
+    $("sheet").innerHTML = `<h3>Renomear hospital</h3><form class="stack" id="fRenH" data-id="${h.id}"><label>Nome<input id="rhNome" value="${esc(h.nome)}" required maxlength="80"></label><button class="btn primary">Salvar</button></form>`;
+    if (!$("dlg").open) $("dlg").showModal(); return; }
+  const dh = ev.target.closest("[data-delh]"); if (dh) { const h = S.conta.hospitais.find(x => x.id === dh.dataset.delh);
+    confirmar("Excluir hospital", `Excluir <b>${esc(h.nome)}</b>? Todos os setores, médicos, escalas e o histórico deste hospital serão apagados para sempre. Os coordenadores perdem o acesso a ele.`, "Excluir hospital",
+      async () => { const { error } = await sb.rpc("escala_excluir_hospital", {p_id:h.id}); if (error) return toast(error.message); toast("Hospital excluído.");
+        salvarHosps(meusHosp().filter(x => x.token !== h.token)); await carregarConta(); if (h.id === S.hosp.id) { S.hosp = null; S.carregado = false; S.token = (S.conta.hospitais[0] || {}).token || ""; if (!S.token) return telaInicio(); } carregar(); }); return; }
   const s = ev.target.closest("[data-s]"); if (s) { const [d,t,v] = s.dataset.s.split("|"); abrir(d,t,+v); return; }
   const a = ev.target.closest("[data-a]"); if (a) { if (!S.eu && !S.coord) return toast("Escolha seu nome primeiro."); a.disabled = true; try { await acao(a.dataset.a); } finally { a.disabled = false; } return; }
-  const tr = ev.target.closest("[data-troca]"); if (tr) { tr.disabled = true; await rpc("escala_troca_responder", {p_id:+tr.dataset.troca, p_status:tr.dataset.st, p_por:por()}, tr.dataset.st==="aceita" ? "Pedido processado. Confira a escala." : "Pedido atualizado."); return; }
+  const tr = ev.target.closest("[data-troca]"); if (tr) { tr.disabled = true; await rpc("escala_troca_responder", {p_token:S.token, p_id:+tr.dataset.troca, p_status:tr.dataset.st, p_por:por()}, tr.dataset.st==="aceita" ? "Pedido processado. Confira a escala." : "Pedido atualizado."); return; }
   if (ev.target.id === "copiaLink") return copiar($("lnk").textContent, "Link copiado.");
   const ir = ev.target.closest("[data-irsetor]"); if (ir) { irSetor(ir.dataset.irsetor); abrirAba("escala"); window.scrollTo(0,0); return; }
   const cl = ev.target.closest("[data-copylink]"); if (cl) return copiar(linkSetor(cl.dataset.copylink), `Link de ${nomeSetor(cl.dataset.copylink)} copiado.`);
-  const ar = ev.target.closest("[data-arq]"); if (ar) { const x = S.set[ar.dataset.arq]; await rpc("escala_salvar_setor", {p_id:x.id, p_nome:x.nome, p_dados:x.dados, p_ativo:!x.ativo, p_por:por()}, x.ativo ? "Setor arquivado. Ele some da lista dos médicos." : "Setor reativado."); return; }
+  const ar = ev.target.closest("[data-arq]"); if (ar) { const x = S.set[ar.dataset.arq]; await rpc("escala_salvar_setor", {p_hospital:S.hosp.id, p_id:x.id, p_nome:x.nome, p_dados:x.dados, p_ativo:!x.ativo, p_por:por()}, x.ativo ? "Setor arquivado. Ele some da lista dos médicos." : "Setor reativado."); return; }
   const ed = ev.target.closest("[data-ed]"); if (ed) { editarMed(S.med[ed.dataset.ed]); return; }
   const es = ev.target.closest("[data-edset]"); if (es) { editarSetor(S.set[es.dataset.edset]); return; }
   const ds = ev.target.closest("[data-delset]"); if (ds) { const x = S.set[ds.dataset.delset];
@@ -901,12 +1118,12 @@ document.addEventListener("click", async ev => {
   const dm = ev.target.closest("[data-delmed]"); if (dm) { const m = S.med[dm.dataset.delmed];
     confirmar("Excluir médico", `Excluir <b>${esc(m.nome)}</b>? Os plantões dele em todos os setores ficam <b>vagos</b>, os plantões fixos e os pedidos de troca dele são apagados. Isso não pode ser desfeito. Se quiser só tirar da escala por um tempo, use "Desativar".`, "Excluir médico",
       () => rpc("escala_excluir_medico", {p_id:m.id, p_por:por()}, "Médico excluído.")); return; }
-  const at = ev.target.closest("[data-at]"); if (at) { const m = S.med[at.dataset.at]; await rpc("escala_salvar_medico", {p_id:m.id, p_nome:m.nome, p_crm:m.crm||"", p_telefone:m.telefone||"", p_setores:m.setores||[], p_ativo:!m.ativo, p_por:por()}, m.ativo ? "Médico desativado." : "Médico reativado."); return; }
+  const at = ev.target.closest("[data-at]"); if (at) { const m = S.med[at.dataset.at]; await rpc("escala_salvar_medico", {p_hospital:S.hosp.id, p_id:m.id, p_nome:m.nome, p_crm:m.crm||"", p_rqe:m.rqe||"", p_especialidade:m.especialidade||"", p_telefone:m.telefone||"", p_setores:m.setores||[], p_ativo:!m.ativo, p_por:por()}, m.ativo ? "Médico desativado." : "Médico reativado."); return; }
   const rf = ev.target.closest("[data-rmfx]"); if (rf) { const f = S.fixos.find(x => x.id == rf.dataset.rmfx); await rpc("escala_fixar", {p_setor:f.setor_id, p_dow:f.dow, p_nth:f.nth, p_turno:f.turno, p_vaga:f.vaga, p_medico:null, p_desde:iso(S.ano,S.mes,1), p_por:por()}, "Plantão fixo encerrado."); return; }
   const rfe = ev.target.closest("[data-rmfer]"); if (rfe) {
     const d = rfe.dataset.rmfer;
     for (const x of S.setores.filter(x => (x.dados.feriados||[]).some(f => f.data === d))) {
-      const { error } = await sb.rpc("escala_salvar_setor", {p_id:x.id, p_nome:x.nome, p_dados:{...x.dados, feriados:x.dados.feriados.filter(f => f.data !== d)}, p_ativo:x.ativo, p_por:por()});
+      const { error } = await sb.rpc("escala_salvar_setor", {p_hospital:S.hosp.id, p_id:x.id, p_nome:x.nome, p_dados:{...x.dados, feriados:x.dados.feriados.filter(f => f.data !== d)}, p_ativo:x.ativo, p_por:por()});
       if (error) { toast(error.message); break; }
     }
     toast("Feriado removido."); carregar(); return;
@@ -926,36 +1143,82 @@ function editarSetor(x){
   if (!$("dlg").open) $("dlg").showModal();
   $("fEdS").onsubmit = async ev => { ev.preventDefault();
     const vt = lerVagas("esV");
-    if (await rpc("escala_salvar_setor", {p_id:x.id, p_nome:$("esNome").value, p_dados:{...x.dados, vagas:Math.max(...Object.values(vt)), vagasTurno:vt}, p_ativo:x.ativo, p_por:por()}, "Setor salvo.")) $("dlg").close(); };
+    if (await rpc("escala_salvar_setor", {p_hospital:S.hosp.id, p_id:x.id, p_nome:$("esNome").value, p_dados:{...x.dados, vagas:Math.max(...Object.values(vt)), vagasTurno:vt}, p_ativo:x.ativo, p_por:por()}, "Setor salvo.")) $("dlg").close(); };
 }
 function editarMed(m){
-  $("sheet").innerHTML = `<h3>Editar médico</h3><form class="form" id="fEd" style="flex-direction:column;align-items:stretch"><label>Nome<input id="eNome" value="${esc(m.nome)}" required maxlength="80"></label><label>CRM<input id="eCrm" value="${esc(m.crm||"")}" maxlength="20"></label><label>Telefone<input id="eTel" value="${esc(m.telefone||"")}" maxlength="20"></label>
+  $("sheet").innerHTML = `<h3>Editar médico</h3><form class="form" id="fEd" style="flex-direction:column;align-items:stretch"><label>Nome<input id="eNome" value="${esc(m.nome)}" required maxlength="80"></label><label>CRM<input id="eCrm" value="${esc(m.crm||"")}" maxlength="20" inputmode="numeric"></label><label>RQE<input id="eRqe" value="${esc(m.rqe||"")}" maxlength="20" inputmode="numeric"></label><label>Especialidade<input id="eEsp" value="${esc(m.especialidade||"")}" maxlength="60" list="espLista"></label><label>Telefone<input id="eTel" value="${esc(m.telefone||"")}" maxlength="20" inputmode="tel"></label>
     <fieldset style="border:1px solid var(--line);border-radius:10px;padding:8px 10px"><legend style="font-size:13px;font-weight:600">Setores em que trabalha</legend><div class="checks">${S.setores.map(x => `<label><input type="checkbox" name="eSet" value="${x.id}" ${(m.setores||[]).includes(x.id)?"checked":""}> ${esc(x.nome)}${x.ativo?"":" (arquivado)"}</label>`).join("") || `<span class="note">Nenhum setor criado.</span>`}</div></fieldset>
     <button class="btn primary">Salvar</button></form>`;
   if (!$("dlg").open) $("dlg").showModal();
   $("fEd").onsubmit = async ev => { ev.preventDefault();
     const setores = [...document.querySelectorAll('input[name="eSet"]:checked')].map(x => x.value);
-    if (await rpc("escala_salvar_medico", {p_id:m.id, p_nome:$("eNome").value, p_crm:$("eCrm").value, p_telefone:$("eTel").value, p_setores:setores, p_ativo:m.ativo, p_por:por()}, "Dados salvos.")) $("dlg").close(); };
+    if (await rpc("escala_salvar_medico", {p_hospital:S.hosp.id, p_id:m.id, p_nome:$("eNome").value, p_crm:$("eCrm").value, p_rqe:$("eRqe").value, p_especialidade:$("eEsp").value, p_telefone:$("eTel").value, p_setores:setores, p_ativo:m.ativo, p_por:por()}, "Dados salvos.")) $("dlg").close(); };
 }
 document.addEventListener("submit", async ev => {
-  const f = ev.target; if (!["fMed","fCfg","fFer","fSetor"].includes(f.id)) return; ev.preventDefault();
+  const f = ev.target; if (!["fMed","fCfg","fFer","fSetor","fLogin","fLogin2","fConvite","fHosp","fHospNovo","fRenH"].includes(f.id)) return; ev.preventDefault();
+  const btn = f.querySelector("button:not([type=button])"); if (btn) btn.disabled = true;
+  try { await enviarForm(f); } finally { if (btn && btn.isConnected) btn.disabled = false; }
+});
+async function enviarForm(f){
+  if (f.id === "fLogin" || f.id === "fLogin2") {
+    const two = f.id === "fLogin2"; const usr0 = $(two ? "lgU2" : "lgU").value; const err = await entrar($(two ? "lgU2" : "lgU").value, $(two ? "lgS2" : "lgS").value);
+    if (err) { if (two) { telaInicio(err); $("lgU2").value = usr0; } else abrirLogin(err, usr0); return; }
+    if ($("dlg").open) $("dlg").close();
+    return aposEntrar();
+  }
+  if (f.id === "fConvite") {
+    const box = $("cvErr"); const showErr = m => box.innerHTML = `<div class="errbox">${esc(m)}</div>`;
+    if ($("cvS1").value !== $("cvS2").value) return showErr("As duas senhas não são iguais.");
+    const usuario = f.dataset.tipo === "senha" ? f.dataset.usuario : $("cvUser").value;
+    const { data:usr, error } = await sb.rpc("escala_convite_usar", {p_token:f.dataset.tk, p_usuario:usuario, p_nome: $("cvNome") ? $("cvNome").value : "", p_senha:$("cvS1").value});
+    if (error) return showErr(error.message);
+    history.replaceState(null, "", location.pathname);
+    const e2 = await entrar(usr, $("cvS1").value);
+    if (e2) { telaInicio("Acesso criado. Agora entre com seu usuário e senha."); return; }
+    return aposEntrar();
+  }
+  if (f.id === "fHosp" || f.id === "fHospNovo") {
+    const nm = $(f.id === "fHosp" ? "hNome" : "hnNome").value;
+    const { error } = await sb.rpc("escala_salvar_hospital", {p_id:null, p_nome:nm, p_ativo:true});
+    if (error) return toast(error.message);
+    await carregarConta(); const h = S.conta.hospitais.find(x => x.nome === nm.trim());
+    toast("Hospital criado. Agora crie os setores e convide o coordenador.");
+    if (h) { S.token = h.token; S.hosp = null; S.carregado = false; S.setor = ""; store.set("escala_coord_hosp", h.token); await carregar(); abrirAba("coord"); }
+    return;
+  }
+  if (f.id === "fRenH") {
+    const { error } = await sb.rpc("escala_salvar_hospital", {p_id:f.dataset.id, p_nome:$("rhNome").value, p_ativo:true});
+    if (error) return toast(error.message);
+    $("dlg").close(); toast("Nome salvo."); await carregarConta(); return carregar();
+  }
   if (f.id === "fSetor") {
     const dados = JSON.parse(JSON.stringify(MODELO)); dados.vagasTurno = lerVagas("sV"); dados.vagas = Math.max(...Object.values(dados.vagasTurno));
-    const id = await rpc("escala_salvar_setor", {p_id:null, p_nome:$("sNome").value, p_dados:dados, p_ativo:true, p_por:por()}, "Setor criado. Agora inclua os médicos dele.");
+    const id = await rpc("escala_salvar_setor", {p_hospital:S.hosp.id, p_id:null, p_nome:$("sNome").value, p_dados:dados, p_ativo:true, p_por:por()}, "Setor criado. Agora inclua os médicos dele.");
     if (typeof id === "string") { irSetor(id); }
   }
-  if (f.id === "fMed") { await rpc("escala_salvar_medico", {p_id:null, p_nome:$("mNome").value, p_crm:$("mCrm").value, p_telefone:$("mTel").value, p_setores: $("mSet").value ? [$("mSet").value] : [], p_ativo:true, p_por:por()}, "Médico cadastrado."); }
+  if (f.id === "fMed") { await rpc("escala_salvar_medico", {p_hospital:S.hosp.id, p_id:null, p_nome:$("mNome").value, p_crm:$("mCrm").value, p_rqe:$("mRqe").value, p_especialidade:$("mEsp").value, p_telefone:$("mTel").value, p_setores: $("mSet").value ? [$("mSet").value] : [], p_ativo:true, p_por:por()}, "Médico cadastrado."); }
   if (f.id === "fCfg") {
     const x = S.set[S.setor]; const vt = lerVagas("cV"); const dados = {...x.dados, vagas:Math.max(...Object.values(vt)), vagasTurno:vt, turnos:{...x.dados.turnos}};
     TURNOS.forEach(t => dados.turnos[t] = {...dados.turnos[t], inicio:$(`c${t}i`).value, fim:$(`c${t}f`).value, horas:+$(`c${t}h`).value});
-    await rpc("escala_salvar_setor", {p_id:x.id, p_nome:$("cSetor").value, p_dados:dados, p_ativo:x.ativo, p_por:por()}, "Setor salvo.");
+    await rpc("escala_salvar_setor", {p_hospital:S.hosp.id, p_id:x.id, p_nome:$("cSetor").value, p_dados:dados, p_ativo:x.ativo, p_por:por()}, "Setor salvo.");
   }
-  if (f.id === "fFer") { const x = S.set[S.setor]; const dados = {...x.dados, feriados:[...(x.dados.feriados||[]).filter(y => y.data !== $("fData").value), {data:$("fData").value, nome:$("fNome").value.trim()}]}; await rpc("escala_salvar_setor", {p_id:x.id, p_nome:x.nome, p_dados:dados, p_ativo:x.ativo, p_por:por()}, "Feriado adicionado."); }
-});
-window.addEventListener("hashchange", () => { S.coord = location.hash === "#coordenacao"; if (!S.coord && S.tab === "coord") abrirAba("escala"); render(); });
+  if (f.id === "fFer") { const x = S.set[S.setor]; const dados = {...x.dados, feriados:[...(x.dados.feriados||[]).filter(y => y.data !== $("fData").value), {data:$("fData").value, nome:$("fNome").value.trim()}]}; await rpc("escala_salvar_setor", {p_hospital:S.hosp.id, p_id:x.id, p_nome:x.nome, p_dados:dados, p_ativo:x.ativo, p_por:por()}, "Feriado adicionado."); }
+}
+window.addEventListener("hashchange", () => { const m = location.hash.match(/convite=([0-9a-f]+)/); if (m) telaConvite(m[1]); });
 window.addEventListener("resize", () => document.documentElement.style.setProperty("--hh", $("hdr").offsetHeight + "px"));
 
-carregar(); tempoReal();
+/* início */
+(async () => {
+  const conv = location.hash.match(/convite=([0-9a-f]+)/);
+  if (conv) return telaConvite(conv[1]);
+  try { await carregarConta(); } catch(e) {}
+  if (!S.token && !S.setorLegado) {
+    if (S.conta) { const meus = S.conta.hospitais.map(h => h.token), ult = store.get("escala_coord_hosp"); S.token = meus.includes(ult) ? ult : (meus[0] || ""); }
+    else { const ult = store.get("escala_ultimo"); S.token = hospSalvo(ult) ? ult : ((meusHosp()[0] || {}).token || ""); }
+  }
+  if (!S.token && !S.setorLegado) return telaInicio();
+  carregar();
+})();
 </script>
 </body>
 </html>
