@@ -170,6 +170,7 @@ tfoot td{font-weight:700}
 .form{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
 .form label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
 .form input,.form select,.sheet select{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);min-width:0}
+.vlbl{font-size:12px;color:var(--muted);align-self:center;padding-top:14px}
 .shiftcfg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 .shiftcfg fieldset{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;gap:8px;flex-wrap:wrap}
 .shiftcfg legend{font-weight:600;font-size:13px}
@@ -338,7 +339,12 @@ function horasTurno(t, s){
   const [a,b] = [c.inicio, c.fim].map(x => { const [h,m] = x.split(":").map(Number); return h*60+m; });
   return ((b - a + 1440) % 1440 || 1440) / 60;
 }
-function vagas(s){ return Math.max(1, Math.min(6, Number(cfgDe(s || S.setor).vagas) || 2)); }
+function vagas(s, t){ const c = cfgDe(s || S.setor); const lim = n => Math.max(1, Math.min(6, Number(n) || 2));
+  if (t) return lim(c.vagasTurno && c.vagasTurno[t] != null ? c.vagasTurno[t] : c.vagas);
+  return Math.max(...TURNOS.map(x => vagas(s, x))); }
+function vagasTxt(s){ const v = TURNOS.map(t => vagas(s, t)); return v.every(n => n === v[0]) ? `${v[0]} por turno` : TURNOS.map((t,i) => `${turno(t,s).nome} ${v[i]}`).join(" · "); }
+function selVagas(pref, s){ return TURNOS.map(t => `<label>${esc(turno(t, s).nome)}<select id="${pref}${t}">${[1,2,3,4,5,6].map(n => `<option ${n == (s ? vagas(s,t) : 2) ? "selected" : ""}>${n}</option>`).join("")}</select></label>`).join(""); }
+function lerVagas(pref){ const o = {}; TURNOS.forEach(t => o[t] = +$(pref + t).value); return o; }
 function setoresAtivos(){ return S.setores.filter(x => x.ativo); }
 function equipe(s){ return S.medicos.filter(m => m.ativo && (m.setores||[]).includes(s || S.setor)); }
 function membro(med, s){ return !!S.med[med] && (S.med[med].setores||[]).includes(s || S.setor); }
@@ -376,7 +382,7 @@ function efetivo(d,t,v,s){
 }
 function diasMes(){ const n = diasNoMes(S.ano,S.mes); return Array.from({length:n}, (_,i) => iso(S.ano,S.mes,i+1)); }
 /* setores em que o médico está escalado num dia/turno (todos os setores) */
-function ondeEsta(med, d, t){ const out = []; for (const x of setoresAtivos()) for (let v=1; v<=vagas(x.id); v++) if (efetivo(d,t,v,x.id).medico === med) out.push({s:x.id, v}); return out; }
+function ondeEsta(med, d, t){ const out = []; for (const x of setoresAtivos()) for (let v=1; v<=vagas(x.id,t); v++) if (efetivo(d,t,v,x.id).medico === med) out.push({s:x.id, v}); return out; }
 
 /* jornadas contínuas (M→T→N→M do dia seguinte), somando todos os setores */
 function jornadas(){
@@ -384,7 +390,7 @@ function jornadas(){
   const fecha = m => { const a = ativos[m]; if (a.horas > 24) (res[m] ||= []).push(a); delete ativos[m]; };
   diasMes().forEach(d => TURNOS.forEach(t => {
     const presentes = new Set();
-    setoresAtivos().forEach(x => { for (let v=1; v<=vagas(x.id); v++){ const e = efetivo(d,t,v,x.id); if (e.medico) presentes.add(e.medico); } });
+    setoresAtivos().forEach(x => { for (let v=1; v<=vagas(x.id,t); v++){ const e = efetivo(d,t,v,x.id); if (e.medico) presentes.add(e.medico); } });
     for (const m of Object.keys(ativos)) if (!presentes.has(m)) fecha(m);
     presentes.forEach(m => { if (!ativos[m]) ativos[m] = {d,t,horas:0,slots:[]}; ativos[m].horas += horasTurno(t); ativos[m].slots.push(d+"|"+t); });
   }));
@@ -480,7 +486,7 @@ function statsMes(s){
   s = s || S.setor;
   const vag = [], ofe = [], horas = {};
   const hoje = hojeIso();
-  diasMes().forEach(d => TURNOS.forEach(t => { for (let v=1; v<=vagas(s); v++){
+  diasMes().forEach(d => TURNOS.forEach(t => { for (let v=1; v<=vagas(s,t); v++){
     const e = efetivo(d,t,v,s);
     if (!e.medico) vag.push({d,t,v}); else { if (e.ofertado) ofe.push({d,t,v,m:e.medico});
       const h = horas[e.medico] ||= {total:0, n:0, M:0, T:0, N:0, fds:0, fer:0};
@@ -492,7 +498,7 @@ function statsMes(s){
 
 function renderEscala(){
   const st = statsMes(); const hoje = hojeIso();
-  const totalSlots = diasMes().length * 3 * vagas();
+  const totalSlots = diasMes().length * TURNOS.reduce((a,t) => a + vagas(null,t), 0);
   let hMeu = 0; if (S.eu) setoresAtivos().forEach(x => { const h = statsMes(x.id).horas[S.eu]; if (h) hMeu += h.total; });
   $("resumo").innerHTML = `
     <span class="pill ${st.vag.length ? "bad":""}"><b>${st.vag.length}</b> plantões vagos</span>
@@ -528,7 +534,7 @@ function renderEscala(){
       h += `<div class="${cls}"><div class="cdh"><b>${parse(d).getDate()}</b>${fer ? `<em title="${esc(fer)}">${esc(fer)}</em>` : (dw===0||dw===6) ? `<em>${DOW[dw]}</em>` : ""}</div>`;
       TURNOS.forEach(t => {
         h += `<div class="ct ${t}" title="${esc(turno(t).nome)} ${esc(turno(t).inicio)}–${esc(turno(t).fim)}"><i>${t}</i><div class="vs">`;
-        for (let v=1; v<=vagas(); v++) h += slot(d,t,v);
+        for (let v=1; v<=vagas(null,t); v++) h += slot(d,t,v);
         h += `</div></div>`;
       });
       h += `</div>`;
@@ -540,14 +546,14 @@ function renderEscala(){
       const dw = dowOf(d), fer = feriado(d);
       const cls = ["row", (dw===0||dw===6) ? "wknd":"", fer ? "fer":"", d===hoje ? "today":"", d<hoje ? "past":""].join(" ");
       h += `<div class="${cls}"><div class="dl"><b>${pad(parse(d).getDate())}</b><span>${DOWC[dw]}</span>${fer ? `<em title="${esc(fer)}">${esc(fer)}</em>`:""}</div>`;
-      TURNOS.forEach(t => { h += `<div class="cell">`; for (let v=1; v<=vagas(); v++) h += slot(d,t,v); h += `</div>`; });
+      TURNOS.forEach(t => { h += `<div class="cell">`; for (let v=1; v<=vagas(null,t); v++) h += slot(d,t,v); h += `</div>`; });
       h += `</div>`;
     });
   }
   $("grade").innerHTML = h;
 }
 
-function slotTxt(d,t,v,s){ s = s || S.setor; return `${DOWC[dowOf(d)]} ${fmtBR(d)} · ${turno(t,s).nome}${vagas(s)>1 ? " · vaga "+v : ""}`; }
+function slotTxt(d,t,v,s){ s = s || S.setor; return `${DOWC[dowOf(d)]} ${fmtBR(d)} · ${turno(t,s).nome}${vagas(s,t)>1 ? " · vaga "+v : ""}`; }
 
 function renderVagas(){
   const hoje = hojeIso();
@@ -622,9 +628,9 @@ function renderCoord(){
   const temSetor = !!S.setor;
   $("p-coord").innerHTML = `
   <div class="card"><h2>Setores</h2><p class="sub">Cada setor tem sua própria escala, turnos, vagas e link. Os médicos são cadastrados uma vez e podem atuar em vários setores.</p>
-    <form class="form" id="fSetor"><label>Nome do setor<input id="sNome" required maxlength="80" placeholder="UTI Adulto"></label><label>Plantonistas por turno<select id="sVagas">${[1,2,3,4].map(n=>`<option ${n==2?"selected":""}>${n}</option>`).join("")}</select></label><button class="btn primary">Criar setor</button></form>
-    <div class="list" style="margin-top:10px">${S.setores.map(x => `<div class="li"><div class="grow"><b>${esc(x.nome)}</b>${x.id===S.setor?' <span class="chip">aberto agora</span>':""}${x.ativo?"":' <span class="chip">arquivado</span>'}<div class="meta">${equipe(x.id).length} médicos · ${vagas(x.id)} por turno</div></div>
-      ${x.id!==S.setor?`<button class="btn small" data-irsetor="${x.id}">Abrir</button>`:""}<button class="btn small" data-copylink="${x.id}">Copiar link</button><button class="btn small ${x.ativo?"danger":""}" data-arq="${x.id}">${x.ativo?"Arquivar":"Reativar"}</button></div>`).join("") || `<div class="empty">Nenhum setor ainda. Crie o primeiro acima.</div>`}</div></div>
+    <form class="form" id="fSetor"><label>Nome do setor<input id="sNome" required maxlength="80" placeholder="UTI Adulto"></label><span class="vlbl">Plantonistas em cada turno:</span>${selVagas("sV")}<button class="btn primary">Criar setor</button></form>
+    <div class="list" style="margin-top:10px">${S.setores.map(x => `<div class="li"><div class="grow"><b>${esc(x.nome)}</b>${x.id===S.setor?' <span class="chip">aberto agora</span>':""}${x.ativo?"":' <span class="chip">arquivado</span>'}<div class="meta">${equipe(x.id).length} médicos · ${esc(vagasTxt(x.id))}</div></div>
+      ${x.id!==S.setor?`<button class="btn small" data-irsetor="${x.id}">Abrir</button>`:""}<button class="btn small" data-copylink="${x.id}">Copiar link</button><button class="btn small" data-edset="${x.id}">Editar</button><button class="btn small ${x.ativo?"danger":""}" data-arq="${x.id}">${x.ativo?"Arquivar":"Reativar"}</button><button class="btn small danger" data-delset="${x.id}">Excluir</button></div>`).join("") || `<div class="empty">Nenhum setor ainda. Crie o primeiro acima.</div>`}</div></div>
 
   ${temSetor ? `<div class="card"><h2>Link para os médicos · ${esc(nomeSetor(S.setor))}</h2><p class="sub">Envie este link no grupo do setor. Cada médico escolhe o próprio nome e já pode assumir vagas, oferecer e trocar plantões. O endereço com <code>#coordenacao</code> no final é só seu: não compartilhe.</p>
     <div class="linkbox"><code id="lnk">${esc(linkSetor(S.setor))}</code><button class="btn small primary" id="copiaLink">Copiar link</button></div></div>` : ""}
@@ -632,13 +638,13 @@ function renderCoord(){
   <div class="card"><h2>Médicos</h2><p class="sub">Toque em "Editar" para escolher em quais setores o médico trabalha. Ao sair de um setor ou ser desativado, os plantões fixos dele naquele setor são encerrados a partir deste mês.</p>
     <form class="form" id="fMed"><label>Nome<input id="mNome" required maxlength="80" placeholder="Dra. Ana Souza"></label><label>CRM<input id="mCrm" maxlength="20"></label><label>Telefone<input id="mTel" maxlength="20"></label><button class="btn primary">Adicionar${temSetor ? " em "+esc(nomeSetor(S.setor)) : ""}</button></form>
     <div class="list" style="margin-top:10px">${S.medicos.map(m => `<div class="li"><div class="grow"><span class="dot" style="--h:${hue(m.id)}"></span><b>${esc(m.nome)}</b> <span class="meta">${esc(m.crm||"")} ${esc(m.telefone||"")} ${m.ativo?"":"· inativo"}</span><div class="chips">${nomesSet(m)}</div></div>
-      <button class="btn small" data-ed="${m.id}">Editar</button><button class="btn small ${m.ativo?"danger":""}" data-at="${m.id}">${m.ativo?"Desativar":"Reativar"}</button></div>`).join("") || `<div class="empty">Cadastre o primeiro médico acima.</div>`}</div></div>
+      <button class="btn small" data-ed="${m.id}">Editar</button><button class="btn small ${m.ativo?"danger":""}" data-at="${m.id}">${m.ativo?"Desativar":"Reativar"}</button><button class="btn small danger" data-delmed="${m.id}">Excluir</button></div>`).join("") || `<div class="empty">Cadastre o primeiro médico acima.</div>`}</div></div>
 
   ${temSetor ? `<div class="card"><h2>Plantões fixos · ${esc(nomeSetor(S.setor))}</h2><p class="sub">Para criar: na escala, toque no plantão, escolha o médico e marque "Repetir todo mês". A regra segue a posição na semana (ex.: 1ª segunda-feira), não a data.</p>
-    <div class="list">${fixosAtivos.sort((a,b)=>a.dow-b.dow||a.nth-b.nth||TURNOS.indexOf(a.turno)-TURNOS.indexOf(b.turno)).map(f => `<div class="li"><div class="grow"><span class="dot" style="--h:${hue(f.medico_id)}"></span><b>${esc(nome(f.medico_id))}</b> · ${ORD[f.nth]} ${DOW[f.dow]} · ${esc(turno(f.turno).nome)}${vagas()>1?" · vaga "+f.vaga:""}<div class="meta">desde ${fmtBR(f.inicio)}/${f.inicio.slice(0,4)}${f.fim?" até "+fmtBR(f.fim):""}</div></div><button class="btn small danger" data-rmfx="${f.id}">Encerrar a partir de ${MESES[S.mes]}</button></div>`).join("") || `<div class="empty">Nenhum plantão fixo ainda.</div>`}</div></div>
+    <div class="list">${fixosAtivos.sort((a,b)=>a.dow-b.dow||a.nth-b.nth||TURNOS.indexOf(a.turno)-TURNOS.indexOf(b.turno)).map(f => `<div class="li"><div class="grow"><span class="dot" style="--h:${hue(f.medico_id)}"></span><b>${esc(nome(f.medico_id))}</b> · ${ORD[f.nth]} ${DOW[f.dow]} · ${esc(turno(f.turno).nome)}${vagas(null,f.turno)>1?" · vaga "+f.vaga:""}<div class="meta">desde ${fmtBR(f.inicio)}/${f.inicio.slice(0,4)}${f.fim?" até "+fmtBR(f.fim):""}</div></div><button class="btn small danger" data-rmfx="${f.id}">Encerrar a partir de ${MESES[S.mes]}</button></div>`).join("") || `<div class="empty">Nenhum plantão fixo ainda.</div>`}</div></div>
 
   <div class="card"><h2>Turnos e vagas · ${esc(nomeSetor(S.setor))}</h2><p class="sub">As horas de cada turno são usadas na soma de horas.</p>
-    <form id="fCfg"><div class="form" style="margin-bottom:10px"><label>Nome do setor<input id="cSetor" value="${esc(nomeSetor(S.setor))}" required maxlength="80"></label><label>Plantonistas por turno<select id="cVagas">${[1,2,3,4].map(n=>`<option ${n==vagas()?"selected":""}>${n}</option>`).join("")}</select></label></div>
+    <form id="fCfg"><div class="form" style="margin-bottom:10px"><label>Nome do setor<input id="cSetor" value="${esc(nomeSetor(S.setor))}" required maxlength="80"></label><span class="vlbl">Plantonistas em cada turno:</span>${selVagas("cV", S.setor)}</div>
     <div class="shiftcfg">${TURNOS.map(t => `<fieldset class="form"><legend>${esc(turno(t).nome)}</legend><label>Início<input type="time" id="c${t}i" value="${esc(turno(t).inicio)}"></label><label>Fim<input type="time" id="c${t}f" value="${esc(turno(t).fim)}"></label><label>Horas<input type="number" id="c${t}h" min="1" max="24" step="0.5" value="${horasTurno(t)}" style="width:70px"></label></fieldset>`).join("")}</div>
     <div style="margin-top:10px"><button class="btn primary">Salvar setor</button></div></form></div>
 
@@ -651,7 +657,7 @@ function renderCoord(){
 function abrir(d,t,v){
   const e = efetivo(d,t,v); const eu = S.eu; const futuro = d >= hojeIso();
   const c = turno(t);
-  let h = `<div><h3>${esc(c.nome)} · ${DOW[dowOf(d)]}, ${fmtBR(d)}</h3><div class="when">${esc(nomeSetor(S.setor))} · ${esc(c.inicio)}–${esc(c.fim)} · ${horasTurno(t)}h${vagas()>1?" · vaga "+v:""}${feriado(d)?" · "+esc(feriado(d)):""}</div></div>
+  let h = `<div><h3>${esc(c.nome)} · ${DOW[dowOf(d)]}, ${fmtBR(d)}</h3><div class="when">${esc(nomeSetor(S.setor))} · ${esc(c.inicio)}–${esc(c.fim)} · ${horasTurno(t)}h${vagas(null,t)>1?" · vaga "+v:""}${feriado(d)?" · "+esc(feriado(d)):""}</div></div>
     <div class="now">${e.medico ? `Escalado: <b>${esc(nome(e.medico))}</b>${e.ofertado?" · <b style='color:var(--oferta)'>oferecido para repasse</b>":""}` : `<b style="color:var(--vago)">Plantão vago</b>`}
     ${e.fixo ? `<div class="note">↻ Fixo: ${esc(regraTxt(d))}</div>`:""}</div>`;
   if (e.medico) { const outros = ondeEsta(e.medico, d, t).filter(o => o.s !== S.setor); if (outros.length) h += `<div class="alertbox">${esc(nome(e.medico))} também está escalado em ${esc(outros.map(o => nomeSetor(o.s)).join(", "))} neste horário.</div>`; }
@@ -680,7 +686,7 @@ function abrir(d,t,v){
     h += `<div class="sec"><h4>Coordenação</h4>
       <select id="cMed"><option value="">— vago —</option>${lista.map(m=>`<option value="${m.id}" ${m.id===e.medico?"selected":""}>${esc(m.nome)}</option>`).join("")}</select>
       ${eq.length ? "" : `<div class="note">Nenhum médico neste setor ainda. Cadastre ou inclua médicos na aba Coordenação.</div>`}
-      <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px"><input type="checkbox" id="cFix" ${e.fixo?"checked":""}> <span>Repetir todo mês: <b>${esc(regraTxt(d))}</b>, ${esc(c.nome.toLowerCase())}${vagas()>1?", vaga "+v:""}, a partir de ${MESES[S.mes]}</span></label>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:14px"><input type="checkbox" id="cFix" ${e.fixo?"checked":""}> <span>Repetir todo mês: <b>${esc(regraTxt(d))}</b>, ${esc(c.nome.toLowerCase())}${vagas(null,t)>1?", vaga "+v:""}, a partir de ${MESES[S.mes]}</span></label>
       <button class="btn primary" data-a="coordSalvar">Salvar</button></div>`;
   }
   $("sheet").innerHTML = h; $("sheet").dataset.slot = `${d}|${t}|${v}`;
@@ -694,7 +700,7 @@ function listaEscolha(titulo, itens, onPick){
 }
 function plantoesDe(filtro){
   const out = []; const hoje = hojeIso();
-  diasMes().forEach(d => { if (d < hoje) return; TURNOS.forEach(t => { for (let v=1; v<=vagas(); v++){ const e = efetivo(d,t,v); if (e.medico && filtro(e.medico)) out.push({d,t,v,m:e.medico}); } }); });
+  diasMes().forEach(d => { if (d < hoje) return; TURNOS.forEach(t => { for (let v=1; v<=vagas(null,t); v++){ const e = efetivo(d,t,v); if (e.medico && filtro(e.medico)) out.push({d,t,v,m:e.medico}); } }); });
   return out;
 }
 
@@ -737,7 +743,7 @@ function textoEscala(){
   let s = `*${nomeSetor(S.setor)} — ${MESES[S.mes]} ${S.ano}*\n`;
   diasMes().forEach(d => {
     const fer = feriado(d); s += `\n*${DOWC[dowOf(d)]} ${fmtBR(d)}*${fer?" ("+fer+")":""}\n`;
-    TURNOS.forEach(t => { const ns = []; for (let v=1; v<=vagas(); v++){ const e = efetivo(d,t,v); ns.push(e.medico ? nome(e.medico) : "VAGO"); } s += `${turno(t).nome}: ${ns.join(" / ")}\n`; });
+    TURNOS.forEach(t => { const ns = []; for (let v=1; v<=vagas(null,t); v++){ const e = efetivo(d,t,v); ns.push(e.medico ? nome(e.medico) : "VAGO"); } s += `${turno(t).nome}: ${ns.join(" / ")}\n`; });
   });
   return s + `\nVagas e trocas: ${linkSetor(S.setor)}`;
 }
@@ -747,9 +753,10 @@ async function imagemEscala(){
   const C = {bg:"#ffffff", line:"#d5dce3", ink:"#16222e", muted:"#5b6b7b", wd:"#e9edf1", dia:"#4b2a7b", fds:"#f6c445", fdsInk:"#3a2a00", fer:"#c0392b",
     vago:"#c0262d", vagoBg:"#fdecec", of:"#8a5a00", ofBg:"#fff4d6", M:"#c98a12", T:"#d0603a", N:"#4a4fb0"};
   const SANS = "'IBM Plex Sans',system-ui,sans-serif", COND = "'IBM Plex Sans Condensed','IBM Plex Sans',system-ui,sans-serif", MONO = "'IBM Plex Mono',ui-monospace,monospace";
-  const nv = vagas(), dias = diasMes(), off = (dowOf(dias[0]) + 6) % 7, semanas = Math.ceil((off + dias.length) / 7);
+  const NV = Object.fromEntries(TURNOS.map(t => [t, vagas(null,t)])), dias = diasMes(), off = (dowOf(dias[0]) + 6) % 7, semanas = Math.ceil((off + dias.length) / 7);
   const P = 24, G = 8, CW = 168, HD = 30, SH = 24, SG = 3, TP = 5;           // margens, espaço, largura do dia, cabeçalho do dia, altura da vaga
-  const TH = TP*2 + nv*SH + (nv-1)*SG, DH = HD + 3*TH, TOP = 78, WDH = 28;
+  const THt = t => TP*2 + NV[t]*SH + (NV[t]-1)*SG, TYo = {}; let acc = HD; TURNOS.forEach(t => { TYo[t] = acc; acc += THt(t); });
+  const DH = acc, TOP = 78, WDH = 28;
   const W = P*2 + 7*CW + 6*G, H = TOP + WDH + G + semanas*DH + (semanas-1)*G + 64;
   const k = 2, cv = document.createElement("canvas"); cv.width = W*k; cv.height = H*k;
   const x = cv.getContext("2d"); x.scale(k,k); x.textBaseline = "middle";
@@ -775,9 +782,9 @@ async function imagemEscala(){
     x.fillStyle = ink; x.font = `700 18px ${MONO}`; const num = String(parse(d).getDate()); x.fillText(num, X+9, Y+HD/2+1);
     const lbl = fer || (fds ? DOW[dw] : ""); if (lbl) { const nw = x.measureText(num).width; x.font = `700 10px ${SANS}`; x.fillText(fit(lbl.toUpperCase(), CW - nw - 24), X + 15 + nw, Y+HD/2+2); }
     TURNOS.forEach((t, ti) => {
-      const TY = Y + HD + ti*TH; if (t === "T") { x.fillStyle = "#e4e9ee"; x.fillRect(X, TY, CW, TH); } x.fillStyle = C.line; x.fillRect(X, TY, CW, 1);
+      const TY = Y + TYo[t], TH = THt(t); if (t === "T") { x.fillStyle = "#e4e9ee"; x.fillRect(X, TY, CW, TH); } x.fillStyle = C.line; x.fillRect(X, TY, CW, 1);
       x.fillStyle = C[t]; x.font = `700 11px ${SANS}`; x.textAlign = "center"; x.fillText(t, X+13, TY + TP + SH/2 + 1); x.textAlign = "left";
-      for (let v=1; v<=nv; v++) {
+      for (let v=1; v<=NV[t]; v++) {
         const e = efetivo(d,t,v), SX = X+25, SY = TY + TP + (v-1)*(SH+SG), SW = CW-31;
         let bg, fg, bd, txt;
         if (!e.medico) { bg = C.vagoBg; fg = C.vago; bd = C.vago; txt = "VAGO"; }
@@ -820,9 +827,9 @@ async function enviarImagem(){
 }
 function csv(){
   const q = x => `"${String(x).replace(/"/g,'""')}"`;
-  const head = ["Data","Dia","Feriado"]; TURNOS.forEach(t => { for (let v=1; v<=vagas(); v++) head.push(`${turno(t).nome} ${v}`); });
+  const head = ["Data","Dia","Feriado"]; TURNOS.forEach(t => { for (let v=1; v<=vagas(null,t); v++) head.push(`${turno(t).nome} ${v}`); });
   const rows = [q(nomeSetor(S.setor)), head.map(q).join(";")];
-  diasMes().forEach(d => { const r = [fmtBR(d)+"/"+S.ano, DOW[dowOf(d)], feriado(d)||""]; TURNOS.forEach(t => { for (let v=1; v<=vagas(); v++){ const e = efetivo(d,t,v); r.push(e.medico ? nome(e.medico) : "VAGO"); } }); rows.push(r.map(q).join(";")); });
+  diasMes().forEach(d => { const r = [fmtBR(d)+"/"+S.ano, DOW[dowOf(d)], feriado(d)||""]; TURNOS.forEach(t => { for (let v=1; v<=vagas(null,t); v++){ const e = efetivo(d,t,v); r.push(e.medico ? nome(e.medico) : "VAGO"); } }); rows.push(r.map(q).join(";")); });
   rows.push(""); rows.push([q("Médico"),q("Plantões"),q("Horas")].join(";"));
   const st = statsMes(); Object.entries(st.horas).forEach(([i,h]) => rows.push([q(nome(i)),h.n,h.total].join(";")));
   const blob = new Blob(["﻿" + rows.join("\r\n")], {type:"text/csv;charset=utf-8"});
@@ -866,6 +873,13 @@ document.addEventListener("click", async ev => {
   const cl = ev.target.closest("[data-copylink]"); if (cl) return copiar(linkSetor(cl.dataset.copylink), `Link de ${nomeSetor(cl.dataset.copylink)} copiado.`);
   const ar = ev.target.closest("[data-arq]"); if (ar) { const x = S.set[ar.dataset.arq]; await rpc("escala_salvar_setor", {p_id:x.id, p_nome:x.nome, p_dados:x.dados, p_ativo:!x.ativo, p_por:por()}, x.ativo ? "Setor arquivado. Ele some da lista dos médicos." : "Setor reativado."); return; }
   const ed = ev.target.closest("[data-ed]"); if (ed) { editarMed(S.med[ed.dataset.ed]); return; }
+  const es = ev.target.closest("[data-edset]"); if (es) { editarSetor(S.set[es.dataset.edset]); return; }
+  const ds = ev.target.closest("[data-delset]"); if (ds) { const x = S.set[ds.dataset.delset];
+    confirmar("Excluir setor", `Excluir o setor <b>${esc(x.nome)}</b>? Toda a escala, os plantões fixos e as trocas deste setor serão apagados para sempre. Os médicos continuam cadastrados. Se quiser só esconder o setor, use "Arquivar".`, "Excluir setor",
+      () => rpc("escala_excluir_setor", {p_id:x.id, p_por:por()}, "Setor excluído.")); return; }
+  const dm = ev.target.closest("[data-delmed]"); if (dm) { const m = S.med[dm.dataset.delmed];
+    confirmar("Excluir médico", `Excluir <b>${esc(m.nome)}</b>? Os plantões dele em todos os setores ficam <b>vagos</b>, os plantões fixos e os pedidos de troca dele são apagados. Isso não pode ser desfeito. Se quiser só tirar da escala por um tempo, use "Desativar".`, "Excluir médico",
+      () => rpc("escala_excluir_medico", {p_id:m.id, p_por:por()}, "Médico excluído.")); return; }
   const at = ev.target.closest("[data-at]"); if (at) { const m = S.med[at.dataset.at]; await rpc("escala_salvar_medico", {p_id:m.id, p_nome:m.nome, p_crm:m.crm||"", p_telefone:m.telefone||"", p_setores:m.setores||[], p_ativo:!m.ativo, p_por:por()}, m.ativo ? "Médico desativado." : "Médico reativado."); return; }
   const rf = ev.target.closest("[data-rmfx]"); if (rf) { const f = S.fixos.find(x => x.id == rf.dataset.rmfx); await rpc("escala_fixar", {p_setor:f.setor_id, p_dow:f.dow, p_nth:f.nth, p_turno:f.turno, p_vaga:f.vaga, p_medico:null, p_desde:iso(S.ano,S.mes,1), p_por:por()}, "Plantão fixo encerrado."); return; }
   const rfe = ev.target.closest("[data-rmfer]"); if (rfe) {
@@ -877,6 +891,22 @@ document.addEventListener("click", async ev => {
     toast("Feriado removido."); carregar(); return;
   }
 });
+function confirmar(titulo, html, botao, fn){
+  $("sheet").innerHTML = `<h3>${titulo}</h3><p style="font-size:14px;line-height:1.45">${html}</p><div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" id="cfNao" type="button">Cancelar</button><button class="btn primary" id="cfSim" type="button" style="background:var(--vago);border-color:var(--vago)">${botao}</button></div>`;
+  if (!$("dlg").open) $("dlg").showModal();
+  $("cfNao").onclick = () => $("dlg").close();
+  $("cfSim").onclick = async () => { $("cfSim").disabled = true; await fn(); $("dlg").close(); };
+}
+function editarSetor(x){
+  $("sheet").innerHTML = `<h3>Editar setor</h3><form class="form" id="fEdS" style="flex-direction:column;align-items:stretch"><label>Nome do setor<input id="esNome" value="${esc(x.nome)}" required maxlength="80"></label>
+    <fieldset class="form" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px"><legend style="font-size:13px;font-weight:600">Plantonistas em cada turno</legend>${selVagas("esV", x.id)}</fieldset>
+    <p class="note" style="font-size:12px;color:var(--muted);margin:0">Horários e horas de cada turno ficam no quadro "Turnos e vagas", com o setor aberto.</p>
+    <button class="btn primary">Salvar</button></form>`;
+  if (!$("dlg").open) $("dlg").showModal();
+  $("fEdS").onsubmit = async ev => { ev.preventDefault();
+    const vt = lerVagas("esV");
+    if (await rpc("escala_salvar_setor", {p_id:x.id, p_nome:$("esNome").value, p_dados:{...x.dados, vagas:Math.max(...Object.values(vt)), vagasTurno:vt}, p_ativo:x.ativo, p_por:por()}, "Setor salvo.")) $("dlg").close(); };
+}
 function editarMed(m){
   $("sheet").innerHTML = `<h3>Editar médico</h3><form class="form" id="fEd" style="flex-direction:column;align-items:stretch"><label>Nome<input id="eNome" value="${esc(m.nome)}" required maxlength="80"></label><label>CRM<input id="eCrm" value="${esc(m.crm||"")}" maxlength="20"></label><label>Telefone<input id="eTel" value="${esc(m.telefone||"")}" maxlength="20"></label>
     <fieldset style="border:1px solid var(--line);border-radius:10px;padding:8px 10px"><legend style="font-size:13px;font-weight:600">Setores em que trabalha</legend><div class="checks">${S.setores.map(x => `<label><input type="checkbox" name="eSet" value="${x.id}" ${(m.setores||[]).includes(x.id)?"checked":""}> ${esc(x.nome)}${x.ativo?"":" (arquivado)"}</label>`).join("") || `<span class="note">Nenhum setor criado.</span>`}</div></fieldset>
@@ -889,13 +919,13 @@ function editarMed(m){
 document.addEventListener("submit", async ev => {
   const f = ev.target; if (!["fMed","fCfg","fFer","fSetor"].includes(f.id)) return; ev.preventDefault();
   if (f.id === "fSetor") {
-    const dados = JSON.parse(JSON.stringify(MODELO)); dados.vagas = +$("sVagas").value;
+    const dados = JSON.parse(JSON.stringify(MODELO)); dados.vagasTurno = lerVagas("sV"); dados.vagas = Math.max(...Object.values(dados.vagasTurno));
     const id = await rpc("escala_salvar_setor", {p_id:null, p_nome:$("sNome").value, p_dados:dados, p_ativo:true, p_por:por()}, "Setor criado. Agora inclua os médicos dele.");
     if (typeof id === "string") { irSetor(id); }
   }
   if (f.id === "fMed") { await rpc("escala_salvar_medico", {p_id:null, p_nome:$("mNome").value, p_crm:$("mCrm").value, p_telefone:$("mTel").value, p_setores: S.setor ? [S.setor] : [], p_ativo:true, p_por:por()}, "Médico cadastrado."); }
   if (f.id === "fCfg") {
-    const x = S.set[S.setor]; const dados = {...x.dados, vagas:+$("cVagas").value, turnos:{...x.dados.turnos}};
+    const x = S.set[S.setor]; const vt = lerVagas("cV"); const dados = {...x.dados, vagas:Math.max(...Object.values(vt)), vagasTurno:vt, turnos:{...x.dados.turnos}};
     TURNOS.forEach(t => dados.turnos[t] = {...dados.turnos[t], inicio:$(`c${t}i`).value, fim:$(`c${t}f`).value, horas:+$(`c${t}h`).value});
     await rpc("escala_salvar_setor", {p_id:x.id, p_nome:$("cSetor").value, p_dados:dados, p_ativo:x.ativo, p_por:por()}, "Setor salvo.");
   }
