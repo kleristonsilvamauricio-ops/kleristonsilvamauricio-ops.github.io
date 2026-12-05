@@ -15,7 +15,7 @@
   --vago:#c0262d; --vago-bg:#fdecec; --oferta:#8a5a00; --oferta-bg:#fff4d6;
   --ok:#1f7a3a; --chip-l:90%; --chip-ink-l:24%;
   --m:#c98a12; --t:#d0603a; --n:#4a4fb0;
-  --dia:#4b2a7b; --dia-ink:#ffffff; --fds:#f6c445; --fds-ink:#3a2a00; --ferc:#c0392b;
+  --tarde-bg:#e4e9ee; --dia:#4b2a7b; --dia-ink:#ffffff; --fds:#f6c445; --fds-ink:#3a2a00; --ferc:#c0392b;
   --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-cond:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
@@ -27,7 +27,7 @@
   --wknd:#18203a; --fer:#2c2116; --fer-ink:#f0a868;
   --vago:#ff7b7f; --vago-bg:#3a1c1f; --oferta:#f3c55a; --oferta-bg:#33290f;
   --ok:#6fd08f; --chip-l:26%; --chip-ink-l:88%;
-  --m:#e4ad3f; --t:#f08a63; --n:#9da2f2; --dia:#6b4aa0; --dia-ink:#ffffff; --fds:#d9a92c; --fds-ink:#241a00; --ferc:#d9534f; color-scheme:dark}}
+  --m:#e4ad3f; --t:#f08a63; --n:#9da2f2; --tarde-bg:#24313e; --dia:#6b4aa0; --dia-ink:#ffffff; --fds:#d9a92c; --fds-ink:#241a00; --ferc:#d9534f; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0f161d; --surface:#17212b; --surface2:#1f2b37; --line:#2d3b49;
   --ink:#e4ebf1; --muted:#97a6b4; --accent:#3fb6c3; --accent-ink:#06232a;
@@ -128,6 +128,7 @@ main{padding-block:14px 60px}
 .ct{display:grid;grid-template-columns:16px minmax(0,1fr);gap:3px;padding:3px 4px;border-top:1px solid var(--line);align-items:start}
 .ct>i{font-style:normal;font-size:10px;font-weight:700;padding-top:5px;text-align:center}
 .ct.M>i{color:var(--m)} .ct.T>i{color:var(--t)} .ct.N>i{color:var(--n)}
+.ct.T{background:var(--tarde-bg);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .ct .vs{display:flex;flex-direction:column;gap:2px;min-width:0}
 .cal .slot{min-height:22px;font-size:12px;padding:2px 5px}
 .slot .ini{display:none}
@@ -774,7 +775,7 @@ async function imagemEscala(){
     x.fillStyle = ink; x.font = `700 18px ${MONO}`; const num = String(parse(d).getDate()); x.fillText(num, X+9, Y+HD/2+1);
     const lbl = fer || (fds ? DOW[dw] : ""); if (lbl) { const nw = x.measureText(num).width; x.font = `700 10px ${SANS}`; x.fillText(fit(lbl.toUpperCase(), CW - nw - 24), X + 15 + nw, Y+HD/2+2); }
     TURNOS.forEach((t, ti) => {
-      const TY = Y + HD + ti*TH; x.fillStyle = C.line; x.fillRect(X, TY, CW, 1);
+      const TY = Y + HD + ti*TH; if (t === "T") { x.fillStyle = "#e4e9ee"; x.fillRect(X, TY, CW, TH); } x.fillStyle = C.line; x.fillRect(X, TY, CW, 1);
       x.fillStyle = C[t]; x.font = `700 11px ${SANS}`; x.textAlign = "center"; x.fillText(t, X+13, TY + TP + SH/2 + 1); x.textAlign = "left";
       for (let v=1; v<=nv; v++) {
         const e = efetivo(d,t,v), SX = X+25, SY = TY + TP + (v-1)*(SH+SG), SW = CW-31;
