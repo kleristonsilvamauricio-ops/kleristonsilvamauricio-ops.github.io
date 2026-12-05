@@ -442,7 +442,7 @@ async function carregar(){
 }
 async function rpc(fn, args, ok){
   const { data, error } = await sb.rpc(fn, args);
-  if (error) { toast(error.message.replace(/^CONFLITO:\s*/,"")); await carregar(); return false; }
+  if (error) { toast(/could not find the function/i.test(error.message) ? "Excluir ainda não está ativado no banco. Em breve." : error.message.replace(/^CONFLITO:\s*/,"")); await carregar(); return false; }
   if (ok) toast(ok);
   await carregar(); return data ?? true;
 }
