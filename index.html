@@ -534,6 +534,8 @@ function loginSalvo(){ try { return JSON.parse(store.get(LOGIN_KEY) || "null"); 
 function salvarLogin(email, nome){ store.set(LOGIN_KEY, JSON.stringify({email, nome})); }
 function esquecerLogin(){ try { localStorage.removeItem(LOGIN_KEY); } catch(e) {} }
 function tratamento(n){ n = String(n || "").trim(); return /^dra?\.?\s/i.test(n) ? n : "Dr(a). " + n; }
+function loginDe(em){ em = String(em || ""); return em.endsWith(DOMINIO) ? em.slice(0, -DOMINIO.length) : em; } // mostra "kleriston" em vez de kleriston@escala.local
+const limpaLogin = v => semAcento(v).replace(/\s+/g, ".").replace(/[^a-z0-9._@+-]/g, "");
 function emailLogin(x){ x = String(x || "").trim().toLowerCase(); return x.includes("@") ? x : x + DOMINIO; } // login antigo: só o usuário
 const PERFIL_TXT = {desenvolvedor:"Desenvolvedor", coordenador:"Coordenador", plantonista:"Plantonista"};
 const STATUS_TXT = {pendente:"aguardando aprovação", aprovado:"ativo", recusado:"recusado", inativo:"desativado"};
@@ -547,7 +549,7 @@ async function carregarConta(){
 }
 async function entrar(email, senha){
   const { error } = await sb.auth.signInWithPassword({ email: emailLogin(email), password: senha });
-  if (error) return /invalid/i.test(error.message) ? "E-mail ou senha incorretos." : error.message;
+  if (error) return /invalid/i.test(error.message) ? "Login ou senha incorretos." : error.message;
   const c = await carregarConta();
   if (!c) { await sb.auth.signOut(); return "Esta conta não tem cadastro na escala."; }
   salvarLogin(c.email, c.medico_nome || c.nome);
@@ -587,12 +589,12 @@ function telaLogin(msg){
   mostrarFora(`<div class="card"><h1>Escala de Plantões</h1>${erro}
     ${salvo ? `<p class="sub" style="font-size:16px;color:var(--ink)">Olá, <b>${esc(tratamento(salvo.nome))}</b> — digite sua senha</p>
       <form class="stack" id="fLogin" data-email="${esc(salvo.email)}">
-        <input type="email" value="${esc(salvo.email)}" autocomplete="username" hidden>
+        <input type="text" value="${esc(loginDe(salvo.email))}" autocomplete="username" hidden>
         <label>Senha<input id="lgS" type="password" autocomplete="current-password" required></label>
         <button class="btn primary">Entrar</button></form>
       <p style="margin:12px 0 0;display:flex;gap:16px;flex-wrap:wrap"><button class="linkbtn" data-a2="esqueci">Esqueci minha senha</button><button class="linkbtn" data-a2="trocarUsuario">Não é você? Trocar usuário</button></p>`
     : `<form class="stack" id="fLogin">
-        <label>E-mail<input id="lgU" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label>Login<input id="lgU" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="seu login"></label>
         <label>Senha<input id="lgS" type="password" autocomplete="current-password" required></label>
         <button class="btn primary">Entrar</button></form>
       <p style="margin:12px 0 0"><button class="linkbtn" data-a2="esqueci">Esqueci minha senha</button></p>
@@ -615,18 +617,22 @@ async function telaCadastro(refazer, setorEsc){
       <label>Setor<select id="cdSetor" required>${setorOk ? "" : `<option value="">— escolha o setor —</option>`}${sets.map(x => `<option value="${x.id}" ${x.id === setorOk ? "selected" : ""}>${esc(x.nome)}</option>`).join("")}</select></label>
       <label>Seu nome na lista de plantonistas<select id="cdMed" required><option value="">— escolha o seu nome —</option>${meds.map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join("")}</select></label>
       ${setorOk && !meds.length ? `<p class="note" style="margin:0">Nenhum nome disponível neste setor. Peça à coordenação para cadastrar o seu nome na escala.</p>` : ""}
-      ${refazer ? "" : `<label>E-mail<input id="cdEmail" type="email" required autocomplete="email" autocapitalize="none" spellcheck="false"></label>
+      ${refazer ? "" : `<label>Crie seu login<input id="cdEmail" type="text" required maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: ana.souza"></label>
+      <p class="note" style="margin:-4px 0 0">É com ele que você entra. Letras sem acento, números, ponto ou traço, sem espaços.</p>
       <label>Senha (mínimo 6 caracteres)<input id="cdS1" type="password" required minlength="6" autocomplete="new-password"></label>
       <label>Confirme a senha<input id="cdS2" type="password" required minlength="6" autocomplete="new-password"></label>`}
       <button class="btn primary">${refazer ? "Enviar para aprovação" : "Criar cadastro"}</button>
       <p class="note" style="margin:0">O coordenador do setor precisa aprovar o seu cadastro antes de você ver a escala.</p></form>
     <p style="margin:12px 0 0"><button class="linkbtn" data-a2="${refazer ? "sair" : "voltarLogin"}">${refazer ? "Sair" : "Já tenho cadastro: entrar"}</button></p></div>`);
   $("cdSetor").onchange = () => telaCadastro(refazer, $("cdSetor").value);
+  const lg = $("cdEmail"); if (lg) lg.oninput = () => { const v = limpaLogin(lg.value); if (v !== lg.value) lg.value = v; };
 }
 function telaEsqueci(){
-  const salvo = loginSalvo(); const em = salvo && !salvo.email.endsWith(DOMINIO) ? salvo.email : "";
-  mostrarFora(`<div class="card"><h1>Esqueci minha senha</h1><p class="sub">Digite o e-mail do seu cadastro. Vamos enviar um link para você criar uma nova senha.</p>
-    <form class="stack" id="fEsqueci"><div id="esqMsg"></div><label>E-mail<input id="esqEmail" type="email" required value="${esc(em)}" autocapitalize="none" spellcheck="false" autocomplete="email"></label><button class="btn primary">Enviar link</button></form>
+  mostrarFora(`<div class="card"><h1>Esqueci minha senha</h1>
+    <p class="sub">Peça ao <b>coordenador do seu setor</b> um <b>"Link de nova senha"</b>. Ele manda o link pelo WhatsApp; você abre, cria a senha nova e já entra.</p>
+    <p class="sub">Coordenadores: peçam o link ao desenvolvedor.</p>
+    <details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px;color:var(--muted)">Cadastrei um e-mail de verdade no lugar do login</summary>
+    <form class="stack" id="fEsqueci" style="margin-top:8px"><div id="esqMsg"></div><label>E-mail<input id="esqEmail" type="email" required autocapitalize="none" spellcheck="false" autocomplete="email"></label><button class="btn primary">Enviar link por e-mail</button></form></details>
     <p style="margin:12px 0 0"><button class="linkbtn" data-a2="voltarLogin">Voltar</button></p></div>`);
 }
 function telaNovaSenha(msg){
@@ -652,7 +658,7 @@ async function telaConvite(tk){
   const { data:c, error } = await sb.rpc("escala_convite_info", {p_token: tk});
   if (error || !c || !c.valido) { mostrarFora(`<div class="card"><h1>Link de senha</h1><div class="errbox">Este link já foi usado ou expirou. Peça um novo link a quem enviou.</div><p style="margin-top:12px"><a href="${esc(location.pathname)}">Ir para a escala</a></p></div>`); return; }
   mostrarFora(`<div class="card"><h1>Criar senha</h1>
-    <p class="sub">Conta: <b>${esc(c.usuario || "")}</b>${c.nome ? ` · ${esc(c.nome)}` : ""}. Este link só funciona uma vez.</p>
+    <p class="sub">Login: <b>${esc(loginDe(c.usuario || ""))}</b>${c.nome ? ` · ${esc(c.nome)}` : ""}. Este link só funciona uma vez.</p>
     <form class="stack" id="fConvite" data-tk="${esc(tk)}"><div id="cvErr"></div>
       <label>Senha (mínimo 6 caracteres)<input id="cvS1" type="password" required minlength="6" autocomplete="new-password"></label>
       <label>Confirme a senha<input id="cvS2" type="password" required minlength="6" autocomplete="new-password"></label>
@@ -850,7 +856,7 @@ function renderCoord(){
   const temSetor = !!S.setor;
   const cads = (S.cadastros || []).filter(x => x.hospital_id === S.hosp.id);
   const pend = cads.filter(x => x.status === "pendente"), aprov = cads.filter(x => x.status === "aprovado");
-  const linhaCad = x => `<div class="li"><div class="grow"><b>${esc(x.medico_nome || x.nome)}</b> <span class="chip">${esc(x.setor_nome || "")}</span><div class="meta">${esc(x.email)} · pedido em ${new Date(x.criado_em).toLocaleDateString("pt-BR")}</div></div>`;
+  const linhaCad = x => `<div class="li"><div class="grow"><b>${esc(x.medico_nome || x.nome)}</b> <span class="chip">${esc(x.setor_nome || "")}</span><div class="meta">login: ${esc(loginDe(x.email))} · pedido em ${new Date(x.criado_em).toLocaleDateString("pt-BR")}</div></div>`;
   $("p-coord").innerHTML = `
   <div class="card"><h2>Aprovar cadastros</h2><p class="sub">Plantonistas que criaram a conta pelo link do setor. Confira se o nome escolhido é mesmo da pessoa antes de aprovar. Só depois de aprovado o plantonista vê a escala.</p>
     <div class="list">${pend.map(x => linhaCad(x) + `<button class="btn small primary" data-aprovar="${x.id}">Aprovar</button><button class="btn small danger" data-recusar="${x.id}" data-nome="${esc(x.medico_nome || x.nome)}">Recusar</button></div>`).join("") || `<div class="empty">Nenhum cadastro aguardando aprovação.</div>`}</div>
@@ -899,21 +905,21 @@ function renderDev(){
         <button class="btn small" data-dcopy="${esc(h.token)}|${x.id}">Copiar link</button><button class="btn small" data-dsetedit="${x.id}">Editar</button><button class="btn small ${x.ativo ? "danger" : ""}" data-dsetarq="${x.id}">${x.ativo ? "Arquivar" : "Reativar"}</button><button class="btn small danger" data-dsetdel="${x.id}">Excluir</button></div>`).join("") || `<div class="empty">Nenhum setor neste hospital.</div>`}</div>
       <form class="form fSetorDev" data-h="${h.id}" data-i="${i}" style="margin-top:8px"><label>Novo setor<input name="nome" required maxlength="80" placeholder="UTI Adulto"></label><span class="vlbl">Plantonistas por turno:</span>${selVagas("dv" + i + "_")}<button class="btn">Criar setor</button></form></div>`).join("")}</div>
 
-  <div class="card"><h2>Coordenadores</h2><p class="sub">Cadastre pelo e-mail e marque os setores. Se a pessoa ainda não tem conta, aparece um link para ela criar a senha (mande pelo WhatsApp). Para trocar o coordenador de um setor, use "Trocar coordenador…" na lista acima.</p>
+  <div class="card"><h2>Coordenadores</h2><p class="sub">Escolha um login para a pessoa e marque os setores. Se a conta é nova, aparece um link para ela criar a senha (mande pelo WhatsApp). Para trocar o coordenador de um setor, use "Trocar coordenador…" na lista acima.</p>
     <form class="stack" id="fCoordDev" style="max-width:560px">
-      <label>E-mail<input id="dcEmail" type="email" required value="${esc(ed ? ed.email : "")}" ${ed ? "readonly" : ""} autocapitalize="none" spellcheck="false"></label>
+      <label>Login do coordenador<input id="dcEmail" type="text" required maxlength="60" value="${esc(ed ? loginDe(ed.email) : "")}" ${ed ? "readonly" : ""} autocapitalize="none" spellcheck="false" placeholder="ex.: maria.lima"></label>
       <label>Nome<input id="dcNome" maxlength="80" value="${esc(ed ? ed.nome : "")}" placeholder="Dra. Maria Lima"></label>
       <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:var(--muted)">Setores que vai coordenar</span>${checks(ed ? ed.setores : [])}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary">${ed ? "Salvar setores" : "Cadastrar coordenador"}</button>${ed ? `<button class="btn" type="button" data-edcoord="">Cancelar edição</button>` : ""}</div></form>
-    <div class="list" style="margin-top:12px">${coords.map(u => `<div class="li"><div class="grow"><b>${esc(u.nome)}</b> <span class="meta">${esc(u.email)}${u.status === "aprovado" ? "" : " · " + esc(STATUS_TXT[u.status] || u.status)}</span>
+    <div class="list" style="margin-top:12px">${coords.map(u => `<div class="li"><div class="grow"><b>${esc(u.nome)}</b> <span class="meta">login: ${esc(loginDe(u.email))}${u.status === "aprovado" ? "" : " · " + esc(STATUS_TXT[u.status] || u.status)}</span>
         <div class="chips">${u.setores.map(id => `<span class="chip">${esc(nomeSet(id))}</span>`).join("") || `<span class="chip">sem setor</span>`}</div></div>
       <button class="btn small" data-edcoord="${u.id}">Editar setores</button><button class="btn small" data-linksenha="${u.id}" data-nome="${esc(u.nome)}">Link de nova senha</button></div>`).join("") || `<div class="empty">Nenhum coordenador cadastrado.</div>`}</div></div>
 
-  <div class="card"><h2>Todos os usuários</h2><p class="sub">Contas da escala com perfil e status. "Trocar e-mail" serve também para quem ainda entra com o usuário antigo.</p>
-    <div class="tblwrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Status</th><th>Vínculo</th><th></th></tr></thead><tbody>
-    ${P.usuarios.map(u => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${esc(PERFIL_TXT[u.perfil] || u.perfil)}</td><td>${esc(STATUS_TXT[u.status] || u.status)}</td>
+  <div class="card"><h2>Todos os usuários</h2><p class="sub">Contas da escala com perfil e status.</p>
+    <div class="tblwrap"><table><thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Status</th><th>Vínculo</th><th></th></tr></thead><tbody>
+    ${P.usuarios.map(u => `<tr><td>${esc(u.nome)}</td><td>${esc(loginDe(u.email))}</td><td>${esc(PERFIL_TXT[u.perfil] || u.perfil)}</td><td>${esc(STATUS_TXT[u.status] || u.status)}</td>
       <td>${u.perfil === "plantonista" ? esc([u.medico_nome, u.setor_nome].filter(Boolean).join(" · ")) : u.perfil === "coordenador" ? esc(u.setores.map(nomeSet).join(", ")) : "acesso total"}</td>
-      <td style="white-space:nowrap">${u.id === S.conta.id ? "" : `${u.status === "pendente" ? `<button class="btn small primary" data-dstatus="${u.id}|aprovado">Aprovar</button>` : ""}${u.status === "aprovado" ? `<button class="btn small danger" data-dstatus="${u.id}|inativo">Desativar</button>` : u.status !== "pendente" ? `<button class="btn small" data-dstatus="${u.id}|aprovado">Reativar</button>` : ""}<button class="btn small" data-linksenha="${u.id}" data-nome="${esc(u.nome)}">Link de senha</button>`}<button class="btn small" data-demail="${u.id}">Trocar e-mail</button></td></tr>`).join("")}
+      <td style="white-space:nowrap">${u.id === S.conta.id ? "" : `${u.status === "pendente" ? `<button class="btn small primary" data-dstatus="${u.id}|aprovado">Aprovar</button>` : ""}${u.status === "aprovado" ? `<button class="btn small danger" data-dstatus="${u.id}|inativo">Desativar</button>` : u.status !== "pendente" ? `<button class="btn small" data-dstatus="${u.id}|aprovado">Reativar</button>` : ""}<button class="btn small" data-linksenha="${u.id}" data-nome="${esc(u.nome)}">Link de senha</button>`}<button class="btn small" data-demail="${u.id}">Trocar login</button></td></tr>`).join("")}
     </tbody></table></div></div>`;
 }
 async function carregarExtras(){
@@ -1196,7 +1202,7 @@ document.addEventListener("click", async ev => {
     return mostrarConvite(tk, `Nova senha para ${ls.dataset.nome}`, `Link para criar uma nova senha na Escala de Plantões. Vale 2 dias e só funciona uma vez:`); }
   const dst = ev.target.closest("[data-dstatus]"); if (dst) { const [u, st] = dst.dataset.dstatus.split("|"); const { error } = await sb.rpc("escala_dev_status", {p_user:u, p_status:st}); if (error) return toast(error.message); return devRecarregar("Status atualizado."); }
   const dem = ev.target.closest("[data-demail]"); if (dem) { const u = S.devp.usuarios.find(x => x.id === dem.dataset.demail);
-    $("sheet").innerHTML = `<h3>Trocar e-mail de login</h3><p class="note" style="margin:0">${esc(u.nome)} passa a entrar com o e-mail novo. A senha continua a mesma.</p><form class="stack" id="fEmailDev" data-u="${u.id}"><label>E-mail<input id="deEmail" type="email" required value="${esc(u.email.endsWith(DOMINIO) ? "" : u.email)}" autocapitalize="none"></label><button class="btn primary">Salvar</button></form>`;
+    $("sheet").innerHTML = `<h3>Trocar login</h3><p class="note" style="margin:0">${esc(u.nome)} passa a entrar com o login novo. A senha continua a mesma.</p><form class="stack" id="fEmailDev" data-u="${u.id}"><label>Login<input id="deEmail" type="text" required maxlength="60" value="${esc(loginDe(u.email))}" autocapitalize="none" spellcheck="false"></label><button class="btn primary">Salvar</button></form>`;
     if (!$("dlg").open) $("dlg").showModal(); return; }
   const edc = ev.target.closest("[data-edcoord]"); if (edc) { S.devEdCoord = edc.dataset.edcoord || null; renderDev(); $("fCoordDev").scrollIntoView({block:"center"}); return; }
   const dvc = ev.target.closest("[data-desvinc]"); if (dvc) { const [u, st] = dvc.dataset.desvinc.split("|"); const { error } = await sb.rpc("escala_dev_vincular", {p_user:u, p_setor:st, p_vincular:false}); if (error) return toast(error.message); return devRecarregar("Coordenador retirado do setor."); }
@@ -1285,7 +1291,7 @@ async function enviarForm(f){
       if (error) return showErr(error.message);
       await carregarConta(); return telaConta();
     }
-    const email = $("cdEmail").value.trim().toLowerCase(), s1 = $("cdS1").value;
+    const email = limpaLogin($("cdEmail").value.trim()), s1 = $("cdS1").value;
     if (s1.length < 6) return showErr("A senha precisa ter pelo menos 6 caracteres.");
     if (s1 !== $("cdS2").value) return showErr("As duas senhas não são iguais.");
     const { error } = await sb.rpc("escala_cadastrar_plantonista", {p_token:S.token || null, p_setor:setor, p_medico:med, p_email:email, p_senha:s1});
@@ -1329,13 +1335,13 @@ async function enviarForm(f){
     const { data:r, error } = await sb.rpc("escala_dev_salvar_coordenador", {p_email:email, p_nome:$("dcNome").value, p_setores:setores});
     if (error) return toast(error.message);
     S.devEdCoord = null; await devRecarregar("Coordenador salvo.");
-    if (r && r.token) mostrarConvite(r.token, "Coordenador cadastrado", `Você foi cadastrado(a) como coordenador(a) na Escala de Plantões. Abra o link para criar sua senha (entra com o e-mail ${email}). Vale 7 dias e só funciona uma vez:`);
+    if (r && r.token) mostrarConvite(r.token, "Coordenador cadastrado", `Você foi cadastrado(a) como coordenador(a) na Escala de Plantões. Seu login é: ${email}. Abra o link para criar sua senha. Vale 7 dias e só funciona uma vez:`);
     return;
   }
   if (f.id === "fEmailDev") {
     const { error } = await sb.rpc("escala_dev_trocar_email", {p_user:f.dataset.u, p_email:$("deEmail").value});
     if (error) return toast(error.message);
-    $("dlg").close(); return devRecarregar("E-mail alterado.");
+    $("dlg").close(); return devRecarregar("Login alterado.");
   }
   if (f.classList.contains("fSetorDev")) {
     const dados = JSON.parse(JSON.stringify(MODELO)); dados.vagasTurno = lerVagas("dv" + f.dataset.i + "_"); dados.vagas = Math.max(...Object.values(dados.vagasTurno));
