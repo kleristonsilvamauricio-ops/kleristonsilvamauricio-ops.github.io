@@ -223,6 +223,8 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
 .stack label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
 .stack input,.stack select{padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:16px}
 .stack .btn{padding:11px 14px;font-size:15px}
+#fCoordDev .checks{display:flex;flex-wrap:wrap;gap:6px 16px}
+#fCoordDev .checks label{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:14px}
 .errbox{background:var(--vago-bg);color:var(--vago);border-radius:8px;padding:8px 10px;font-size:13px}
 .okbox{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok);border-radius:8px;padding:8px 10px;font-size:13px}
 .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--surface2);color:var(--muted);margin-left:4px;font-weight:500}
@@ -271,7 +273,7 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
         <b id="mesLbl">—</b>
         <button class="iconbtn" id="next" aria-label="Próximo mês">›</button>
       </div>
-      <label class="who" id="whoWrap">Você é
+      <label class="who" id="whoWrap" hidden>Você é
         <select id="eu"><option value="">— escolha seu nome —</option></select>
       </label>
     </div>
@@ -282,7 +284,8 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
       <button role="tab" data-tab="horas">Horas</button>
       <button role="tab" data-tab="trocas">Trocas <span class="badge" id="bTrocas" hidden></span></button>
       <button role="tab" data-tab="historico">Histórico</button>
-      <button role="tab" data-tab="coord" id="tabCoord" hidden>Coordenação</button>
+      <button role="tab" data-tab="coord" id="tabCoord" hidden>Coordenação <span class="badge" id="bCad" hidden></span></button>
+      <button role="tab" data-tab="dev" id="tabDev" hidden>Desenvolvedor</button>
     </nav>
   </div>
 </header>
@@ -306,7 +309,7 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
       <span><i class="sw" style="background:var(--oferta-bg);border-color:var(--oferta)"></i>Oferecido para repasse</span>
       <span><i class="sw" style="box-shadow:0 0 0 2px var(--vago);border:0"></i>Alerta (24h+ seguidas ou dois setores)</span>
       <span>↻ repete todo mês</span>
-      <span>Toque num plantão para assumir, trocar ou oferecer.</span>
+      <span>Toque no seu plantão para repassar; no de um colega para pedir troca.</span>
     </div>
     <div class="grid" id="grade"><div class="empty" style="padding:16px">Carregando a escala…</div></div>
   </section>
@@ -317,6 +320,7 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
   <section id="p-trocas" hidden></section>
   <section id="p-historico" hidden></section>
   <section id="p-coord" hidden></section>
+  <section id="p-dev" hidden></section>
 </main>
 
 <main class="wrap" id="telaFora" hidden></main>
@@ -342,13 +346,16 @@ const MODELO = { vagas: 2, feriados: [], turnos: {
   N: {nome:"Noite", inicio:"19:00", fim:"07:00", horas:12} } };
 
 const S = {
-  coord: false, conta: null, hosp: null, token: "", setorLegado: "",
+  conta: null, hosp: null, token: "", setorLegado: "", papel: "", coordSetores: [],
   ano: 0, mes: 0, // mes 0-11
   setores: [], set: {}, setor: "", cfg: null,
   medicos: [], med: {}, fixos: [], plant: {}, trocas: [], log: [],
   eu: "", tab: "escala", carregado: false
 };
 const store = { get(k){ try { return localStorage.getItem(k) || ""; } catch(e) { return ""; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e) {} } };
+// "coordena o setor aberto?" é calculado a partir da lista que o banco devolve (o banco confere de novo em cada ação)
+Object.defineProperty(S, "coord", { get(){ return !!S.setor && S.coordSetores.includes(S.setor); } });
+const ehDev = () => !!(S.conta && S.conta.perfil === "desenvolvedor" && S.conta.status === "aprovado");
 S.vista = store.get("escala_vista") || "cal";
 { const q = new URLSearchParams(location.search); S.token = q.get("h") || ""; S.setor = q.get("setor") || store.get("escala_setor"); if (!S.token && q.get("setor")) S.setorLegado = q.get("setor"); }
 /* hospitais que este aparelho já abriu (para o médico trocar de hospital rápido) */
@@ -384,13 +391,13 @@ function nome(id){ return S.med[id]?.nome || "—"; }
 function nomeSetor(id){ return S.set[id]?.nome || "—"; }
 function hue(id){ let h = 0; for (const c of String(id)) h = (h*31 + c.charCodeAt(0)) % 360; return h; }
 function toast(msg){ const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(()=>t.hidden = true, 4000); }
-function por(){ return S.coord && S.conta ? `${S.conta.nome} (coordenação)` : (S.eu ? nome(S.eu) : "Anônimo"); }
+function por(){ return S.conta ? S.conta.nome : ""; } // só informativo: o banco grava o nome a partir do login
 function linkHosp(token, setor){ const u = new URL(location.href); u.hash = ""; u.search = "?h=" + (token || S.token) + (setor ? "&setor=" + setor : ""); return u.toString(); }
 function linkSetor(id){ return linkHosp(S.token, id); }
 function linkConvite(tk){ const u = new URL(location.href); u.search = ""; u.hash = "convite=" + tk; return u.toString(); }
 function descMed(m){ return [m.crm ? "CRM " + m.crm : "", m.rqe ? "RQE " + m.rqe : "", m.especialidade || ""].filter(Boolean).join(" · "); }
 
-function cfgDe(s){ return (S.set[s] && S.set[s].dados) || MODELO; }
+function cfgDe(s){ return (S.set[s] && S.set[s].dados) || (typeof devSetor === "function" && devSetor(s) || {}).dados || MODELO; }
 function turno(t, s){ return cfgDe(s || S.setor).turnos[t]; }
 function horasTurno(t, s){
   const c = turno(t, s); if (c.horas) return Number(c.horas);
@@ -478,42 +485,38 @@ async function carregar(){
     const { data:D, error } = await sb.rpc("escala_carregar", {p_token:S.token || null, p_setor:S.setorLegado || null, p_ini:iniPrev, p_fim:fim});
     if (error) throw error;
     const trocou = !S.hosp || S.hosp.id !== D.hospital.id;
-    S.hosp = D.hospital; S.token = D.hospital.token; S.coord = D.papel === "coord";
+    S.hosp = D.hospital; S.token = D.hospital.token; S.papel = D.papel; S.coordSetores = D.coord_setores || [];
     if (S.setorLegado) { S.setor = S.setorLegado; S.setorLegado = ""; }
     S.setores = D.setores; S.set = Object.fromEntries(D.setores.map(x => [x.id, x]));
     if (!S.set[S.setor] || (!S.set[S.setor].ativo && !S.coord)) S.setor = (setoresAtivos()[0] || S.setores[0] || {}).id || "";
+    S.eu = D.eu || "";
     S.cfg = S.setor ? cfgDe(S.setor) : null;
     S.medicos = D.medicos; S.med = Object.fromEntries(D.medicos.map(x => [x.id, x]));
     S.fixos = D.fixos; S.plant = Object.fromEntries(D.plantoes.map(x => [k(x.setor_id,x.data,x.turno,x.vaga), x]));
     S.trocas = D.trocas; S.log = D.log; S.carregado = true; _fl = feriadosLocais();
-    const e = lembrarHosp();
-    if (trocou) {
-      S.eu = e.eu && S.med[e.eu] ? e.eu : "";
-      if (!S.eu) { // reconhece o médico pelo CRM de outro hospital já usado neste aparelho
-        const old = store.get("escala_eu"); const crms = meusHosp().map(x => soDig(x.crm)).filter(Boolean);
-        const achou = S.medicos.find(m => m.ativo && ((old && m.id === old) || (soDig(m.crm) && crms.includes(soDig(m.crm)))));
-        if (achou) { S.eu = achou.id; lembrarEu(); if (!S.coord) toast(`Bem-vindo, ${achou.nome}. Mostrando seus plantões neste hospital.`); }
-      }
-      tempoReal();
-    }
+    lembrarHosp();
+    if (trocou) tempoReal();
+    try { await carregarExtras(); } catch(_) {}
     const u = new URL(location.href); const alvo = "?h=" + S.token + (S.setor ? "&setor=" + S.setor : "");
     if (u.search !== alvo) { u.search = alvo; history.replaceState(null, "", u.toString()); }
     render();
   } catch(e) {
     console.error(e);
-    const msg = /LINK:/.test(e.message || "") ? (e.message.replace(/^.*LINK:\s*/,"")) : /could not find the function|schema cache/i.test(e.message || "") ? "O sistema está sendo atualizado. Tente de novo em alguns minutos." : "Não foi possível carregar a escala. Verifique a internet e recarregue a página.";
-    if (/LINK:/.test(e.message || "")) salvarHosps(meusHosp().filter(x => x.token !== S.token));
+    const em = e.message || "";
+    if (/LOGIN:/.test(em)) { S.carregado = false; return telaLogin(); }
+    if (/PENDENTE:/.test(em)) { S.carregado = false; await carregarConta(); return telaConta(); }
+    const msg = /(LINK|ACESSO):/.test(em) ? em.replace(/^.*(LINK|ACESSO):\s*/,"") : /could not find the function|schema cache/i.test(em) ? "O sistema está sendo atualizado. Tente de novo em alguns minutos." : "Não foi possível carregar a escala. Verifique a internet e recarregue a página.";
+    if (/LINK:/.test(em)) salvarHosps(meusHosp().filter(x => x.token !== S.token));
     if (!S.carregado) telaInicio(msg); else toast(msg);
   } finally {
     const again = carregando.again; carregando = null; if (again) carregar();
   }
 }
-function lembrarEu(){ const l = meusHosp(); const e = l.find(x => x.token === S.token); if (e) { e.eu = S.eu; e.crm = S.med[S.eu]?.crm || ""; salvarHosps(l); } }
 async function rpc(fn, args, ok){
   const { data, error } = await sb.rpc(fn, args);
   if (error) { toast(/could not find the function/i.test(error.message) ? "Função ainda não ativada no banco. Em breve." : error.message.replace(/^CONFLITO:\s*/,"")); await carregar(); return false; }
   if (ok) toast(ok);
-  await carregar(); return data ?? true;
+  await carregar(); return (data === null || data === undefined || data === "") ? true : data; // função sem retorno = sucesso
 }
 let rtTimer, canal = null;
 function tempoReal(){
@@ -524,7 +527,17 @@ function tempoReal(){
 setInterval(() => { if (!document.hidden && S.hosp && !$("dlg").open) carregar(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && S.hosp) carregar(); });
 
-/* ---------- conta (coordenação) ---------- */
+/* ---------- conta e login (Supabase Auth) ---------- */
+// O aparelho lembra só o e-mail e o nome (para a tela "Olá, Dr(a). X"). A sessão fica guardada pelo próprio Supabase.
+const LOGIN_KEY = "escala_login";
+function loginSalvo(){ try { return JSON.parse(store.get(LOGIN_KEY) || "null"); } catch(e) { return null; } }
+function salvarLogin(email, nome){ store.set(LOGIN_KEY, JSON.stringify({email, nome})); }
+function esquecerLogin(){ try { localStorage.removeItem(LOGIN_KEY); } catch(e) {} }
+function tratamento(n){ n = String(n || "").trim(); return /^dra?\.?\s/i.test(n) ? n : "Dr(a). " + n; }
+function emailLogin(x){ x = String(x || "").trim().toLowerCase(); return x.includes("@") ? x : x + DOMINIO; } // login antigo: só o usuário
+const PERFIL_TXT = {desenvolvedor:"Desenvolvedor", coordenador:"Coordenador", plantonista:"Plantonista"};
+const STATUS_TXT = {pendente:"aguardando aprovação", aprovado:"ativo", recusado:"recusado", inativo:"desativado"};
+
 async function carregarConta(){
   const { data:{ session } } = await sb.auth.getSession();
   if (!session) { S.conta = null; return null; }
@@ -532,106 +545,151 @@ async function carregarConta(){
   S.conta = error ? null : data;
   return S.conta;
 }
-function abrirLogin(msg, usr){
-  $("sheet").innerHTML = `<h3>Entrar na coordenação</h3>
-    <form class="stack" id="fLogin">${msg ? `<div class="errbox">${esc(msg)}</div>` : ""}
-      <label>Usuário<input id="lgU" value="${esc(usr || "")}" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
-      <label>Senha<input id="lgS" type="password" autocomplete="current-password" required></label>
-      <button class="btn primary">Entrar</button>
-      <p class="note" style="margin:0">Não tem usuário? Peça ao administrador um link de convite. Esqueceu a senha? Peça um link de nova senha ao administrador.</p></form>`;
-  if (!$("dlg").open) $("dlg").showModal();
-  setTimeout(() => (usr ? $("lgS") : $("lgU")).focus(), 50);
-}
-async function entrar(usuario, senha){
-  const u = usuario.trim().toLowerCase();
-  const { error } = await sb.auth.signInWithPassword({ email: u + DOMINIO, password: senha });
-  if (error) return /invalid/i.test(error.message) ? "Usuário ou senha incorretos." : error.message;
+async function entrar(email, senha){
+  const { error } = await sb.auth.signInWithPassword({ email: emailLogin(email), password: senha });
+  if (error) return /invalid/i.test(error.message) ? "E-mail ou senha incorretos." : error.message;
   const c = await carregarConta();
-  if (!c) { await sb.auth.signOut(); return "Este usuário não tem acesso à escala."; }
+  if (!c) { await sb.auth.signOut(); return "Esta conta não tem cadastro na escala."; }
+  salvarLogin(c.email, c.medico_nome || c.nome);
   return "";
 }
-async function aposEntrar(){
-  const c = S.conta; toast(`Olá, ${c.nome}.`);
-  const meus = c.hospitais.map(h => h.token);
-  if (!S.token || !meus.includes(S.token)) { const ult = store.get("escala_coord_hosp"); S.token = meus.includes(ult) ? ult : (meus[0] || ""); }
+// depois do login: decide o que mostrar conforme o status da conta
+async function telaConta(){
+  const c = S.conta;
+  if (!c) return telaLogin();
+  const sairLnk = `<p style="margin:12px 0 0"><button class="linkbtn" data-a2="sair">Sair</button></p>`;
+  if (c.status === "pendente") return mostrarFora(`<div class="card"><h1>Aguardando aprovação do coordenador</h1>
+    <p class="sub">Seu cadastro como <b>${esc(c.medico_nome || c.nome)}</b>${c.setor_nome ? ` no setor <b>${esc(c.setor_nome)}</b>` : ""} foi enviado. Assim que o coordenador aprovar, a escala abre aqui.</p>
+    <div class="stack"><button class="btn primary" data-a2="verificar">Verificar de novo</button></div>${sairLnk}</div>`);
+  if (c.status === "recusado") return mostrarFora(`<div class="card"><h1>Cadastro não aprovado</h1>
+    <p class="sub">O coordenador não aprovou o cadastro${c.medico_nome ? ` como <b>${esc(c.medico_nome)}</b>` : ""}. Se escolheu o nome errado, escolha de novo.</p>
+    ${S.token || S.setor ? `<div class="stack"><button class="btn primary" data-a2="refazer">Escolher meu nome de novo</button></div>` : `<p class="sub">Abra o link do seu setor enviado pela coordenação para escolher o nome de novo.</p>`}${sairLnk}</div>`);
+  if (c.status !== "aprovado") return mostrarFora(`<div class="card"><h1>Acesso desativado</h1><p class="sub">Seu acesso à escala está desativado. Fale com o coordenador do seu setor.</p>${sairLnk}</div>`);
+  if (!S.token && !S.setorLegado) { const meus = c.hospitais.map(h => h.token), ult = store.get("escala_ultimo"); S.token = meus.includes(ult) ? ult : (meus[0] || ""); }
+  if (!S.token && !S.setorLegado) return telaInicio();
   S.hosp = null; S.carregado = false;
-  if (!S.token) return telaInicio();
-  mostrarApp(); await carregar(); abrirAba("coord");
+  await carregar();
 }
-async function sair(){ await sb.auth.signOut(); S.conta = null; S.hosp = null; S.carregado = false; if (S.tab === "coord") abrirAba("escala"); toast("Você saiu da coordenação."); carregar(); }
-function trocarHosp(token){ if (!token || token === S.token) return; S.token = token; S.hosp = null; S.setor = ""; if (S.conta) store.set("escala_coord_hosp", token); carregar(); }
+async function sair(){
+  await sb.auth.signOut();
+  S.conta = null; S.hosp = null; S.carregado = false; S.coordSetores = []; S.eu = "";
+  if (S.tab === "coord" || S.tab === "dev") abrirAba("escala");
+  telaLogin();
+}
+function trocarHosp(token){ if (!token || token === S.token) return; S.token = token; S.hosp = null; S.setor = ""; carregar(); }
 
-/* telas fora da escala: início (sem link) e convite */
+/* telas fora da escala: login, cadastro, senha, início */
 function mostrarApp(){ $("telaFora").hidden = true; $("app").hidden = false; $("hdr").hidden = false; }
 function mostrarFora(html){ $("app").hidden = true; $("hdr").hidden = true; const t = $("telaFora"); t.hidden = false; t.innerHTML = `<div class="tela">${html}</div>`; }
-function telaInicio(msg){
-  const salvos = meusHosp().sort((a,b) => (b.visto||0) - (a.visto||0));
-  const c = S.conta;
-  mostrarFora(`<div class="card"><h1>Escala de Plantões</h1>${msg ? `<div class="errbox" style="margin:8px 0">${esc(msg)}</div>` : ""}
-      <p class="sub">Médico: abra o link do hospital que a coordenação enviou no grupo. Depois de aberto uma vez, ele fica guardado aqui.</p>
-      ${salvos.length ? `<div class="list">${salvos.map(h => `<div class="li"><div class="grow"><b>${esc(h.nome)}</b></div><button class="btn small primary" data-abrirh="${esc(h.token)}">Abrir escala</button></div>`).join("")}</div>` : ""}</div>
-    ${c ? `<div class="card"><h2>Olá, ${esc(c.nome)}</h2>${c.hospitais.length ? `<div class="list">${c.hospitais.map(h => `<div class="li"><div class="grow"><b>${esc(h.nome)}</b></div><button class="btn small primary" data-abrirh="${esc(h.token)}">Abrir</button></div>`).join("")}</div>` : `<p class="sub">Você ainda não está em nenhum hospital.</p>`}
-      ${c.admin ? `<form class="form" id="fHospNovo" style="margin-top:10px"><label>Nome do hospital<input id="hnNome" required maxlength="80" placeholder="Hospital São Lucas"></label><button class="btn primary">Criar hospital</button></form>` : ""}
-      <p style="margin:10px 0 0"><button class="linkbtn" data-a2="sair">Sair</button></p></div>`
-    : `<div class="card"><h2>Coordenação</h2><form class="stack" id="fLogin2">
-      <label>Usuário<input id="lgU2" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
-      <label>Senha<input id="lgS2" type="password" autocomplete="current-password" required></label>
-      <button class="btn primary">Entrar</button></form></div>`}`);
+function telaLogin(msg){
+  const salvo = loginSalvo(); const temLink = !!(S.token || S.setor);
+  const erro = msg ? `<div class="errbox" style="margin:8px 0">${esc(msg)}</div>` : "";
+  mostrarFora(`<div class="card"><h1>Escala de Plantões</h1>${erro}
+    ${salvo ? `<p class="sub" style="font-size:16px;color:var(--ink)">Olá, <b>${esc(tratamento(salvo.nome))}</b> — digite sua senha</p>
+      <form class="stack" id="fLogin" data-email="${esc(salvo.email)}">
+        <input type="email" value="${esc(salvo.email)}" autocomplete="username" hidden>
+        <label>Senha<input id="lgS" type="password" autocomplete="current-password" required></label>
+        <button class="btn primary">Entrar</button></form>
+      <p style="margin:12px 0 0;display:flex;gap:16px;flex-wrap:wrap"><button class="linkbtn" data-a2="esqueci">Esqueci minha senha</button><button class="linkbtn" data-a2="trocarUsuario">Não é você? Trocar usuário</button></p>`
+    : `<form class="stack" id="fLogin">
+        <label>E-mail<input id="lgU" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label>Senha<input id="lgS" type="password" autocomplete="current-password" required></label>
+        <button class="btn primary">Entrar</button></form>
+      <p style="margin:12px 0 0"><button class="linkbtn" data-a2="esqueci">Esqueci minha senha</button></p>
+      ${temLink ? `<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><p class="sub" style="margin:0 0 8px">Primeiro acesso?</p><button class="btn" data-a2="cadastro" style="width:100%">Criar cadastro</button></div>`
+        : `<p class="note" style="margin-top:12px">Primeiro acesso? Abra o link do seu setor que a coordenação enviou.</p>`}`}
+  </div>`);
+  setTimeout(() => { const el = salvo ? $("lgS") : $("lgU"); if (el) el.focus(); }, 50);
 }
+async function telaCadastro(refazer, setorEsc){
+  const setor = setorEsc || S.setor || "";
+  mostrarFora(`<div class="card"><p class="sub">Carregando…</p></div>`);
+  const info1 = await sb.rpc("escala_cadastro_info", {p_token:S.token || null, p_setor:setor || null});
+  if (info1.error) return refazer ? telaConta() : telaLogin(info1.error.message);
+  const info = info1.data, sets = info.setores;
+  const setorOk = sets.some(x => x.id === setor) ? setor : (sets.length === 1 ? sets[0].id : "");
+  let meds = info.medicos;
+  if (setorOk && setorOk !== setor) { const r = await sb.rpc("escala_cadastro_info", {p_token:S.token || null, p_setor:setorOk}); meds = r.data ? r.data.medicos : []; }
+  mostrarFora(`<div class="card"><h1>${refazer ? "Escolher meu nome" : "Criar cadastro"}</h1><p class="sub">${esc(info.hospital)}</p>
+    <form class="stack" id="fCadastro" data-refazer="${refazer ? "1" : ""}"><div id="cdErr"></div>
+      <label>Setor<select id="cdSetor" required>${setorOk ? "" : `<option value="">— escolha o setor —</option>`}${sets.map(x => `<option value="${x.id}" ${x.id === setorOk ? "selected" : ""}>${esc(x.nome)}</option>`).join("")}</select></label>
+      <label>Seu nome na lista de plantonistas<select id="cdMed" required><option value="">— escolha o seu nome —</option>${meds.map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join("")}</select></label>
+      ${setorOk && !meds.length ? `<p class="note" style="margin:0">Nenhum nome disponível neste setor. Peça à coordenação para cadastrar o seu nome na escala.</p>` : ""}
+      ${refazer ? "" : `<label>E-mail<input id="cdEmail" type="email" required autocomplete="email" autocapitalize="none" spellcheck="false"></label>
+      <label>Senha (mínimo 6 caracteres)<input id="cdS1" type="password" required minlength="6" autocomplete="new-password"></label>
+      <label>Confirme a senha<input id="cdS2" type="password" required minlength="6" autocomplete="new-password"></label>`}
+      <button class="btn primary">${refazer ? "Enviar para aprovação" : "Criar cadastro"}</button>
+      <p class="note" style="margin:0">O coordenador do setor precisa aprovar o seu cadastro antes de você ver a escala.</p></form>
+    <p style="margin:12px 0 0"><button class="linkbtn" data-a2="${refazer ? "sair" : "voltarLogin"}">${refazer ? "Sair" : "Já tenho cadastro: entrar"}</button></p></div>`);
+  $("cdSetor").onchange = () => telaCadastro(refazer, $("cdSetor").value);
+}
+function telaEsqueci(){
+  const salvo = loginSalvo(); const em = salvo && !salvo.email.endsWith(DOMINIO) ? salvo.email : "";
+  mostrarFora(`<div class="card"><h1>Esqueci minha senha</h1><p class="sub">Digite o e-mail do seu cadastro. Vamos enviar um link para você criar uma nova senha.</p>
+    <form class="stack" id="fEsqueci"><div id="esqMsg"></div><label>E-mail<input id="esqEmail" type="email" required value="${esc(em)}" autocapitalize="none" spellcheck="false" autocomplete="email"></label><button class="btn primary">Enviar link</button></form>
+    <p style="margin:12px 0 0"><button class="linkbtn" data-a2="voltarLogin">Voltar</button></p></div>`);
+}
+function telaNovaSenha(msg){
+  mostrarFora(`<div class="card"><h1>Criar nova senha</h1>${msg ? `<div class="errbox">${esc(msg)}</div>` : ""}
+    <form class="stack" id="fNovaSenha"><div id="nsErr"></div>
+      <label>Nova senha (mínimo 6 caracteres)<input id="nsS1" type="password" required minlength="6" autocomplete="new-password"></label>
+      <label>Confirme a nova senha<input id="nsS2" type="password" required minlength="6" autocomplete="new-password"></label>
+      <button class="btn primary">Salvar nova senha</button></form></div>`);
+}
+function telaInicio(msg){
+  const c = S.conta;
+  if (!c) return telaLogin(msg);
+  mostrarFora(`<div class="card"><h1>Escala de Plantões</h1>${msg ? `<div class="errbox" style="margin:8px 0">${esc(msg)}</div>` : ""}
+      <p class="sub">Olá, ${esc(c.nome)}${c.perfil ? ` · ${esc(PERFIL_TXT[c.perfil] || c.perfil)}` : ""}.</p>
+      ${c.hospitais.length ? `<div class="list">${c.hospitais.map(h => `<div class="li"><div class="grow"><b>${esc(h.nome)}</b></div><button class="btn small primary" data-abrirh="${esc(h.token)}">Abrir escala</button></div>`).join("")}</div>`
+        : `<p class="sub">${ehDev() ? "Nenhum hospital cadastrado ainda. Crie o primeiro abaixo." : "Você ainda não tem acesso a nenhum hospital. Fale com a coordenação."}</p>`}
+      ${ehDev() ? `<form class="form" id="fHospNovo" style="margin-top:10px"><label>Nome do hospital<input id="hnNome" required maxlength="80" placeholder="Hospital São Lucas"></label><button class="btn primary">Criar hospital</button></form>` : ""}
+      <p style="margin:10px 0 0"><button class="linkbtn" data-a2="sair">Sair</button></p></div>`);
+}
+// link "nova senha" gerado pelo desenvolvedor/coordenador (funciona sem e-mail)
 async function telaConvite(tk){
-  mostrarFora(`<div class="card"><p class="sub">Abrindo convite…</p></div>`);
+  mostrarFora(`<div class="card"><p class="sub">Abrindo link…</p></div>`);
   const { data:c, error } = await sb.rpc("escala_convite_info", {p_token: tk});
-  if (error || !c || !c.valido) { mostrarFora(`<div class="card"><h1>Link de convite</h1><div class="errbox">Este link já foi usado ou expirou. Peça um novo link a quem enviou.</div><p style="margin-top:12px"><a href="${esc(location.pathname)}">Ir para a escala</a></p></div>`); return; }
-  const senha = c.tipo === "senha";
-  const titulo = senha ? "Criar nova senha" : c.tipo === "admin" ? "Criar acesso de administrador geral" : `Criar acesso de coordenador`;
-  mostrarFora(`<div class="card"><h1>${titulo}</h1>
-    ${c.hospital ? `<p class="sub">Hospital: <b>${esc(c.hospital)}</b></p>` : ""}
-    <p class="sub">${senha ? `Seu usuário é <b>${esc(c.usuario)}</b>. Escolha a nova senha.` : "Escolha o usuário e a senha que você vai usar para entrar. Este link só funciona uma vez."}</p>
-    <form class="stack" id="fConvite" data-tk="${esc(tk)}" data-tipo="${esc(c.tipo)}" data-usuario="${esc(c.usuario || "")}">
-      <div id="cvErr"></div>
-      ${senha ? "" : `<label>Seu nome<input id="cvNome" required maxlength="80" placeholder="Dra. Ana Souza" autocomplete="name"></label>
-      <label>Usuário (para entrar)<input id="cvUser" required maxlength="30" autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="ana.souza"></label>
-      <p class="note" style="margin:-4px 0 0">Letras sem acento, números, ponto ou traço. Sem espaços.</p>`}
-      <label>Senha<input id="cvS1" type="password" required minlength="6" autocomplete="new-password"></label>
-      <label>Repita a senha<input id="cvS2" type="password" required minlength="6" autocomplete="new-password"></label>
-      <button class="btn primary">${senha ? "Salvar nova senha" : "Criar meu acesso"}</button></form></div>`);
-  const u = $("cvUser"); if (u) u.oninput = () => { const v = semAcento(u.value).replace(/\s+/g, ".").replace(/[^a-z0-9._-]/g, ""); if (v !== u.value) u.value = v; };
+  if (error || !c || !c.valido) { mostrarFora(`<div class="card"><h1>Link de senha</h1><div class="errbox">Este link já foi usado ou expirou. Peça um novo link a quem enviou.</div><p style="margin-top:12px"><a href="${esc(location.pathname)}">Ir para a escala</a></p></div>`); return; }
+  mostrarFora(`<div class="card"><h1>Criar senha</h1>
+    <p class="sub">Conta: <b>${esc(c.usuario || "")}</b>${c.nome ? ` · ${esc(c.nome)}` : ""}. Este link só funciona uma vez.</p>
+    <form class="stack" id="fConvite" data-tk="${esc(tk)}"><div id="cvErr"></div>
+      <label>Senha (mínimo 6 caracteres)<input id="cvS1" type="password" required minlength="6" autocomplete="new-password"></label>
+      <label>Confirme a senha<input id="cvS2" type="password" required minlength="6" autocomplete="new-password"></label>
+      <button class="btn primary">Salvar senha</button></form></div>`);
 }
 
 /* ---------- render ---------- */
 function render(){
   if (!S.carregado) return;
   mostrarApp();
-  $("modoLbl").textContent = S.coord ? "Coordenação · escala médica" : "Escala médica";
+  $("modoLbl").textContent = ehDev() ? "Desenvolvedor · escala médica" : S.coord ? "Coordenação · escala médica" : "Escala médica";
   $("mesLbl").textContent = `${MESES[S.mes]} ${S.ano}`;
-  $("tabCoord").hidden = !S.coord; $("tabMeus").hidden = !S.eu;
+  $("tabCoord").hidden = !S.coord; $("tabMeus").hidden = !S.eu; $("tabDev").hidden = !ehDev();
   if (!S.coord && S.tab === "coord") abrirAba("escala");
+  if (!ehDev() && S.tab === "dev") abrirAba("escala");
   if (!S.eu && S.tab === "meus") abrirAba("escala");
   // hospital: lista da conta (coordenação) ou hospitais já abertos neste aparelho (médico)
-  const hl = S.conta ? S.conta.hospitais.map(h => ({token:h.token, nome:h.nome})) : meusHosp().sort((a,b) => a.nome.localeCompare(b.nome));
+  const hl = S.conta ? S.conta.hospitais.map(h => ({token:h.token, nome:h.nome})) : [];
   if (!hl.some(h => h.token === S.token)) hl.unshift({token:S.token, nome:S.hosp.nome});
   $("hospBox").innerHTML = hl.length > 1 ? `<span aria-hidden="true">🏥</span><select id="hospSel" aria-label="Hospital">${hl.map(h => `<option value="${esc(h.token)}" ${h.token===S.token?"selected":""}>${esc(h.nome)}</option>`).join("")}</select>`
     : `<span aria-hidden="true">🏥</span><span>${esc(S.hosp.nome)}</span>`;
-  $("acctBox").innerHTML = S.conta ? `<span>${esc(S.conta.nome)}</span><button class="linkbtn" data-a2="sair">Sair</button>` : `<button class="linkbtn" data-a2="entrar">Coordenação: entrar</button>`;
+  $("acctBox").innerHTML = S.conta ? `<span>${esc(S.conta.medico_nome || S.conta.nome)} · ${esc(PERFIL_TXT[S.conta.perfil] || "")}</span><button class="linkbtn" data-a2="sair">Sair</button>` : "";
   // setor
   const ss = $("setorSel"); const lista = S.coord ? S.setores : setoresAtivos();
   ss.innerHTML = lista.length ? lista.map(x => `<option value="${x.id}">${esc(x.nome)}${x.ativo ? "" : " (arquivado)"}</option>`).join("") : `<option value="">Nenhum setor cadastrado</option>`;
   ss.value = S.setor;
   document.title = S.setor ? `Escala · ${nomeSetor(S.setor)} · ${S.hosp.nome}` : `Escala · ${S.hosp.nome}`;
   if (S.setor) store.set("escala_setor", S.setor);
-  // "você é": equipe do setor (mantém o nome escolhido mesmo se for de outro setor)
-  const sel = $("eu"); const eqp = S.setor ? equipe() : S.medicos.filter(m => m.ativo);
-  const extra = S.eu && S.med[S.eu] && !eqp.some(m => m.id === S.eu) ? [S.med[S.eu]] : [];
-  sel.innerHTML = `<option value="">— escolha seu nome —</option>` + eqp.concat(extra).map(m => `<option value="${m.id}">${esc(m.nome)}${extra.includes(m) ? " (outro setor)" : ""}</option>`).join("");
+  // quem está usando vem do login (escala_carregar devolve "eu"); não há mais lista "Você é"
   if (S.eu && !S.med[S.eu]) S.eu = "";
-  sel.value = S.eu; $("whoWrap").classList.toggle("need", !S.eu && !S.coord && !!S.setor);
   if (!S.setor) {
-    $("resumo").innerHTML = ""; $("grade").innerHTML = `<div class="empty" style="padding:16px">${S.coord ? "Crie o primeiro setor na aba <b>Coordenação</b>." : "Nenhum setor cadastrado ainda. Aguarde a coordenação."}</div>`;
-    ["p-meus","p-vagas","p-horas","p-trocas","p-historico"].forEach(id => $(id).innerHTML = `<div class="card"><p class="sub">Nenhum setor cadastrado ainda.</p></div>`);
-    if (S.coord) { renderCoord(); abrirAba("coord"); }
+    $("resumo").innerHTML = ""; $("grade").innerHTML = `<div class="empty" style="padding:16px">${ehDev() ? "Crie o primeiro setor na aba <b>Desenvolvedor</b>." : "Nenhum setor disponível para você ainda. Aguarde a coordenação."}</div>`;
+    ["p-meus","p-vagas","p-horas","p-trocas","p-historico"].forEach(id => $(id).innerHTML = `<div class="card"><p class="sub">Nenhum setor disponível.</p></div>`);
+    if (ehDev()) { renderDev(); abrirAba("dev"); }
     return;
   }
-  renderEscala(); renderMeus(); renderVagas(); renderHoras(); renderTrocas(); renderHist(); if (S.coord) renderCoord();
+  renderEscala(); renderMeus(); renderVagas(); renderHoras(); renderTrocas(); renderHist(); if (S.coord) renderCoord(); if (ehDev()) renderDev();
   document.documentElement.style.setProperty("--hh", $("hdr").offsetHeight + "px");
 }
 
@@ -711,10 +769,10 @@ function renderMeus(){
   const hoje = hojeIso(), out = [];
   diasMes().forEach(d => TURNOS.forEach(t => setoresAtivos().forEach(x => { for (let v=1; v<=vagas(x.id,t); v++){ const e = efetivo(d,t,v,x.id); if (e.medico === S.eu) out.push({d,t,v,s:x.id,e}); } })));
   const tot = out.reduce((a,x) => a + horasTurno(x.t,x.s), 0);
-  const outros = meusHosp().filter(h => h.token !== S.token);
+  const outros = (S.conta ? S.conta.hospitais : []).filter(h => h.token !== S.token);
   $("p-meus").innerHTML = `<div class="card"><h2>Meus plantões · ${esc(S.hosp.nome)} · ${MESES[S.mes]}</h2><p class="sub">${esc(nome(S.eu))} · ${out.length} plantões · <b>${tot}h</b> neste hospital.</p>
     <div class="list">${out.map(x => `<div class="li" style="${x.d<hoje?"opacity:.55":""}"><div class="grow"><b>${esc(slotTxt(x.d,x.t,x.v,x.s))}</b> <span class="meta">${esc(turno(x.t,x.s).inicio)}–${esc(turno(x.t,x.s).fim)} · ${esc(nomeSetor(x.s))}${x.e.ofertado?" · oferecido para repasse":""}${x.e.fixo?" · ↻ fixo":""}</span></div>${x.s===S.setor && x.d>=hoje ? `<button class="btn small" data-s="${x.d}|${x.t}|${x.v}">Abrir</button>` : ""}</div>`).join("") || `<div class="empty">Nenhum plantão seu neste mês.</div>`}</div></div>
-    ${outros.length ? `<div class="card"><h2>Seus outros hospitais</h2><p class="sub">Toque para ver a sua escala lá. Seu nome é reconhecido pelo CRM.</p><div class="list">${outros.map(h => `<div class="li"><div class="grow"><b>${esc(h.nome)}</b></div><button class="btn small primary" data-abrirh="${esc(h.token)}">Ver meus plantões lá</button></div>`).join("")}</div></div>` : ""}`;
+    ${outros.length ? `<div class="card"><h2>Seus outros hospitais</h2><p class="sub">Toque para ver a sua escala lá.</p><div class="list">${outros.map(h => `<div class="li"><div class="grow"><b>${esc(h.nome)}</b></div><button class="btn small primary" data-abrirh="${esc(h.token)}">Ver meus plantões lá</button></div>`).join("")}</div></div>` : ""}`;
 }
 
 function slotTxt(d,t,v,s){ s = s || S.setor; return `${DOWC[dowOf(d)]} ${fmtBR(d)} · ${turno(t,s).nome}${vagas(s,t)>1 ? " · vaga "+v : ""}`; }
@@ -729,7 +787,7 @@ function renderVagas(){
   $("p-vagas").innerHTML = `
     <div class="card"><h2>Oferecidos para repasse · ${esc(nomeSetor(S.setor))}</h2><p class="sub">Um colega não pode cumprir e está passando o plantão. Basta tocar e assumir.</p>
       <div class="list">${st.ofe.filter(x=>x.d>=hoje).map(x => lin({...x, s:S.setor}, " · de "+esc(nome(x.m)))).join("") || `<div class="empty">Nenhum plantão oferecido agora.</div>`}</div></div>
-    <div class="card"><h2>Plantões vagos em ${MESES[S.mes]} · ${esc(nomeSetor(S.setor))}</h2><p class="sub">Escolha o seu nome no topo e toque em um buraco da escala para ficar com ele. O registro é imediato e todos veem na hora.</p>
+    <div class="card"><h2>Plantões vagos em ${MESES[S.mes]} · ${esc(nomeSetor(S.setor))}</h2><p class="sub">Toque em um buraco da escala para ficar com ele. O registro é imediato e todos veem na hora.</p>
       <div class="list">${st.futVag.map(x => lin({...x, s:S.setor})).join("") || `<div class="empty">Nenhum buraco na escala deste mês.</div>`}</div></div>
     ${outrosRep.length ? `<div class="card"><h2>Repasses nos seus outros setores</h2><div class="list">${outrosRep.map(x => lin(x, " · "+esc(nomeSetor(x.s))+" · de "+esc(nome(x.m)))).join("")}</div></div>` : ""}`;
 }
@@ -762,7 +820,7 @@ function renderHoras(){
 
 function renderTrocas(){
   const linha = t => {
-    const pode = S.coord || t.para_medico === S.eu, meu = t.de_medico === S.eu, s = t.setor_id;
+    const s = t.setor_id, coordT = S.coordSetores.includes(s), pode = coordT || (!!S.eu && t.para_medico === S.eu), meu = (!!S.eu && t.de_medico === S.eu) || coordT;
     return `<div class="li"><div class="grow"><b>${esc(nome(t.de_medico))}</b> quer trocar com <b>${esc(nome(t.para_medico))}</b> <span class="chip">${esc(nomeSetor(s))}</span>
       <div class="meta">${esc(nome(t.de_medico))} dá: ${esc(slotTxt(t.a_data,t.a_turno,t.a_vaga,s))} &nbsp;⇄&nbsp; recebe: ${esc(slotTxt(t.b_data,t.b_turno,t.b_vaga,s))}</div></div>
       ${pode ? `<button class="btn small primary" data-troca="${t.id}" data-st="aceita">Aceitar troca</button><button class="btn small" data-troca="${t.id}" data-st="recusada">Recusar</button>`:""}
@@ -770,9 +828,9 @@ function renderTrocas(){
   };
   const meus = S.trocas.filter(t => t.para_medico === S.eu), outros = S.trocas.filter(t => t.para_medico !== S.eu);
   $("p-trocas").innerHTML = `<div class="card"><h2>Pedidos de troca para você</h2><p class="sub">Ao aceitar, os dois plantões são trocados na escala na mesma hora. Aparecem aqui os pedidos de todos os setores.</p>
-    <div class="list">${S.eu ? (meus.map(linha).join("") || `<div class="empty">Nenhum pedido para você.</div>`) : `<div class="empty">Escolha seu nome no topo para ver seus pedidos.</div>`}</div></div>
+    <div class="list">${S.eu ? (meus.map(linha).join("") || `<div class="empty">Nenhum pedido para você.</div>`) : `<div class="empty">Sua conta não está ligada a um nome da escala.</div>`}</div></div>
     <div class="card"><h2>Outros pedidos em aberto</h2><div class="list">${outros.map(linha).join("") || `<div class="empty">Nenhum.</div>`}</div></div>
-    <div class="card"><h2>Como trocar</h2><p class="sub">Na escala, toque no plantão do colega que você quer, escolha qual plantão seu dá em troca, e ele recebe o pedido aqui. Se só quer passar o plantão adiante, toque no seu plantão e escolha "Oferecer para repasse": quem assumir primeiro fica com ele.</p></div>`;
+    <div class="card"><h2>Como trocar</h2><p class="sub">Na escala, toque no plantão do colega que você quer, escolha qual plantão seu dá em troca, e ele recebe o pedido aqui. Se só quer passar o plantão adiante, toque no seu plantão e escolha "Repassar plantão": quem assumir primeiro fica com ele.</p></div>`;
 }
 
 function renderHist(){
@@ -790,27 +848,15 @@ function renderCoord(){
   const fixosAtivos = S.fixos.filter(f => f.setor_id === S.setor && (!f.fim || f.fim >= iso(S.ano,S.mes,1)));
   const nomesSet = m => (m.setores||[]).filter(id => S.set[id]).map(id => `<span class="chip">${esc(nomeSetor(id))}</span>`).join("") || `<span class="chip">sem setor</span>`;
   const temSetor = !!S.setor;
-  const c = S.conta || {hospitais:[]}; const hc = c.hospitais.find(h => h.id === S.hosp.id) || {coords:[], convites:[]};
-  const fimConv = x => new Date(x.expira_em).toLocaleDateString("pt-BR");
-  const outrosUsers = (c.usuarios || []).filter(u => !hc.coords.some(k => k.user_id === u.user_id));
+  const cads = (S.cadastros || []).filter(x => x.hospital_id === S.hosp.id);
+  const pend = cads.filter(x => x.status === "pendente"), aprov = cads.filter(x => x.status === "aprovado");
+  const linhaCad = x => `<div class="li"><div class="grow"><b>${esc(x.medico_nome || x.nome)}</b> <span class="chip">${esc(x.setor_nome || "")}</span><div class="meta">${esc(x.email)} · pedido em ${new Date(x.criado_em).toLocaleDateString("pt-BR")}</div></div>`;
   $("p-coord").innerHTML = `
-  <div class="card"><h2>Coordenadores · ${esc(S.hosp.nome)}</h2><p class="sub">Cada coordenador entra com o próprio usuário e senha e só vê este hospital. Para incluir alguém, gere um link de convite e envie para a pessoa: ela escolhe o usuário e a senha. O link funciona uma única vez e vale 7 dias.</p>
-    <div class="list">${hc.coords.map(u => `<div class="li"><div class="grow"><b>${esc(u.nome)}</b> <span class="meta">usuário: ${esc(u.usuario)}</span></div>${c.admin ? `<button class="btn small" data-novasenha="${u.user_id}">Link de nova senha</button>` : ""}<button class="btn small danger" data-rmcoord="${u.user_id}">Remover</button></div>`).join("") || `<div class="empty">Nenhum coordenador ainda${c.admin ? " (você entra como administrador geral)" : ""}.</div>`}
-    ${hc.convites.map(x => `<div class="li"><div class="grow">Convite aberto <span class="meta">vale até ${fimConv(x)}</span></div><button class="btn small" data-enviaconv="${esc(x.token)}">Enviar de novo</button><button class="btn small danger" data-cancconv="${esc(x.token)}">Cancelar</button></div>`).join("")}</div>
-    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-a2="convidar">Gerar link de convite</button>
-    ${c.admin && outrosUsers.length ? `<select id="addCoordSel" style="padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface)"><option value="">Incluir quem já tem usuário…</option>${outrosUsers.map(u => `<option value="${u.user_id}">${esc(u.nome)} (${esc(u.usuario)})</option>`).join("")}</select>` : ""}</div></div>
+  <div class="card"><h2>Aprovar cadastros</h2><p class="sub">Plantonistas que criaram a conta pelo link do setor. Confira se o nome escolhido é mesmo da pessoa antes de aprovar. Só depois de aprovado o plantonista vê a escala.</p>
+    <div class="list">${pend.map(x => linhaCad(x) + `<button class="btn small primary" data-aprovar="${x.id}">Aprovar</button><button class="btn small danger" data-recusar="${x.id}" data-nome="${esc(x.medico_nome || x.nome)}">Recusar</button></div>`).join("") || `<div class="empty">Nenhum cadastro aguardando aprovação.</div>`}</div>
+    ${aprov.length ? `<details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px;color:var(--muted)">Plantonistas com acesso (${aprov.length})</summary><div class="list" style="margin-top:8px">${aprov.map(x => linhaCad(x) + `<button class="btn small" data-linksenha="${x.id}" data-nome="${esc(x.medico_nome || x.nome)}">Link de nova senha</button><button class="btn small danger" data-desativar="${x.id}" data-nome="${esc(x.medico_nome || x.nome)}">Tirar acesso</button></div>`).join("")}</div></details>` : ""}</div>
 
-  ${c.admin ? `<div class="card"><h2>Hospitais · administrador geral</h2><p class="sub">Só você vê este quadro. Crie um hospital e convide o coordenador dele. Cada hospital tem escala, setores, médicos e links próprios.</p>
-    <form class="form" id="fHosp"><label>Nome do novo hospital<input id="hNome" required maxlength="80" placeholder="Hospital São Lucas"></label><button class="btn primary">Criar hospital</button></form>
-    <div class="list" style="margin-top:10px">${c.hospitais.map(h => `<div class="li"><div class="grow"><b>${esc(h.nome)}</b>${h.id===S.hosp.id?' <span class="tag">aberto agora</span>':""}${h.ativo?"":' <span class="tag">desativado</span>'}<div class="meta">${h.coords.length} coordenador(es)</div></div>
-      ${h.id!==S.hosp.id?`<button class="btn small" data-abrirh="${esc(h.token)}">Abrir</button>`:""}<button class="btn small" data-renh="${h.id}">Renomear</button><button class="btn small danger" data-delh="${h.id}">Excluir</button></div>`).join("")}</div></div>` : ""}
-
-  <div class="card"><h2>Setores</h2><p class="sub">Cada setor tem sua própria escala, turnos, vagas e link. Os médicos são cadastrados uma vez e podem atuar em vários setores.</p>
-    <form class="form" id="fSetor"><label>Nome do setor<input id="sNome" required maxlength="80" placeholder="UTI Adulto"></label><span class="vlbl">Plantonistas em cada turno:</span>${selVagas("sV")}<button class="btn primary">Criar setor</button></form>
-    <div class="list" style="margin-top:10px">${S.setores.map(x => `<div class="li"><div class="grow"><b>${esc(x.nome)}</b>${x.id===S.setor?' <span class="chip">aberto agora</span>':""}${x.ativo?"":' <span class="chip">arquivado</span>'}<div class="meta">${equipe(x.id).length} médicos · ${esc(vagasTxt(x.id))}</div></div>
-      ${x.id!==S.setor?`<button class="btn small" data-irsetor="${x.id}">Abrir</button>`:""}<button class="btn small" data-copylink="${x.id}">Copiar link</button><button class="btn small" data-edset="${x.id}">Editar</button><button class="btn small ${x.ativo?"danger":""}" data-arq="${x.id}">${x.ativo?"Arquivar":"Reativar"}</button><button class="btn small danger" data-delset="${x.id}">Excluir</button></div>`).join("") || `<div class="empty">Nenhum setor ainda. Crie o primeiro acima.</div>`}</div></div>
-
-  ${temSetor ? `<div class="card"><h2>Link para os médicos · ${esc(nomeSetor(S.setor))}</h2><p class="sub">Envie este link no grupo do setor. Ele só abre a escala de <b>${esc(S.hosp.nome)}</b>. Cada médico escolhe o próprio nome e já pode assumir vagas, oferecer e trocar plantões. Quem trabalha em mais de um hospital troca de hospital no topo da tela.</p>
+  ${temSetor ? `<div class="card"><h2>Link para os médicos · ${esc(nomeSetor(S.setor))}</h2><p class="sub">Envie este link no grupo do setor. No primeiro acesso o plantonista toca em "Criar cadastro", escolhe o próprio nome e cria e-mail e senha. Depois você aprova o cadastro aqui em cima.</p>
     <div class="linkbox"><code id="lnk">${esc(linkSetor(S.setor))}</code><button class="btn small primary" id="copiaLink">Copiar link</button></div></div>` : ""}
 
   <div class="card"><h2>Médicos</h2><p class="sub">Você pode cadastrar o médico sem setor e incluir depois. Toque em "Editar" para escolher em quais setores o médico trabalha. Ao sair de um setor ou ser desativado, os plantões fixos dele naquele setor são encerrados a partir deste mês.</p>
@@ -822,14 +868,63 @@ function renderCoord(){
     <div class="list">${fixosAtivos.sort((a,b)=>a.dow-b.dow||a.nth-b.nth||TURNOS.indexOf(a.turno)-TURNOS.indexOf(b.turno)).map(f => `<div class="li"><div class="grow"><span class="dot" style="--h:${hue(f.medico_id)}"></span><b>${esc(nome(f.medico_id))}</b> · ${ORD[f.nth]} ${DOW[f.dow]} · ${esc(turno(f.turno).nome)}${vagas(null,f.turno)>1?" · vaga "+f.vaga:""}<div class="meta">desde ${fmtBR(f.inicio)}/${f.inicio.slice(0,4)}${f.fim?" até "+fmtBR(f.fim):""}</div></div><button class="btn small danger" data-rmfx="${f.id}">Encerrar a partir de ${MESES[S.mes]}</button></div>`).join("") || `<div class="empty">Nenhum plantão fixo ainda.</div>`}</div></div>
 
   <div class="card"><h2>Turnos e vagas · ${esc(nomeSetor(S.setor))}</h2><p class="sub">As horas de cada turno são usadas na soma de horas.</p>
-    <form id="fCfg"><div class="form" style="margin-bottom:10px"><label>Nome do setor<input id="cSetor" value="${esc(nomeSetor(S.setor))}" required maxlength="80"></label><span class="vlbl">Plantonistas em cada turno:</span>${selVagas("cV", S.setor)}</div>
+    <form id="fCfg"><div class="form" style="margin-bottom:10px"><label>Nome do setor<input id="cSetor" value="${esc(nomeSetor(S.setor))}" required maxlength="80" ${ehDev() ? "" : 'readonly title="Só o desenvolvedor renomeia setores"'}></label><span class="vlbl">Plantonistas em cada turno:</span>${selVagas("cV", S.setor)}</div>
     <div class="shiftcfg">${TURNOS.map(t => `<fieldset class="form"><legend>${esc(turno(t).nome)}</legend><label>Início<input type="time" id="c${t}i" value="${esc(turno(t).inicio)}"></label><label>Fim<input type="time" id="c${t}f" value="${esc(turno(t).fim)}"></label><label>Horas<input type="number" id="c${t}h" min="1" max="24" step="0.5" value="${horasTurno(t)}" style="width:70px"></label></fieldset>`).join("")}</div>
     <div style="margin-top:10px"><button class="btn primary">Salvar setor</button></div></form></div>
 
-  <div class="card"><h2>Feriados locais e pontos facultativos</h2><p class="sub">Os feriados nacionais já são marcados automaticamente. Os locais cadastrados aqui valem para todos os setores.</p>
+  <div class="card"><h2>Feriados locais e pontos facultativos</h2><p class="sub">Os feriados nacionais já são marcados automaticamente. Os locais cadastrados aqui valem para os setores que você coordena.</p>
     <form class="form" id="fFer"><label>Data<input type="date" id="fData" required></label><label>Nome<input id="fNome" required maxlength="40" placeholder="Aniversário da cidade"></label><button class="btn primary">Adicionar</button></form>
     <div class="list" style="margin-top:10px">${Object.entries(_fl).sort().map(([d,n]) => `<div class="li"><div class="grow"><b>${fmtBR(d)}/${d.slice(0,4)}</b> ${esc(n)}</div><button class="btn small danger" data-rmfer="${esc(d)}">Remover</button></div>`).join("") || `<div class="empty">Nenhum feriado local.</div>`}</div></div>` : ""}`;
 }
+
+/* ---------- aba Desenvolvedor (o banco só responde se o perfil for desenvolvedor) ---------- */
+function devSetores(){ return S.devp ? S.devp.hospitais.flatMap(h => h.setores.map(x => ({...x, hosp:h.nome, hid:h.id, token:h.token}))) : []; }
+function devSetor(id){ return devSetores().find(x => x.id === id); }
+function renderDev(){
+  const P = S.devp;
+  if (!P) { $("p-dev").innerHTML = `<div class="card"><p class="sub">Carregando…</p></div>`; return; }
+  const coords = P.usuarios.filter(u => u.perfil === "coordenador");
+  const nomeSet = id => { const x = devSetor(id); return x ? `${x.nome} · ${x.hosp}` : "setor removido"; };
+  const checks = sel => P.hospitais.map(h => `<fieldset style="border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:0"><legend style="font-size:13px;font-weight:600">${esc(h.nome)}</legend><div class="checks">${h.setores.map(x => `<label><input type="checkbox" name="dcSet" value="${x.id}" ${sel.includes(x.id) ? "checked" : ""}> ${esc(x.nome)}</label>`).join("") || `<span class="note">Sem setores</span>`}</div></fieldset>`).join("") || `<span class="note">Crie um hospital e um setor primeiro.</span>`;
+  const ed = S.devEdCoord ? P.usuarios.find(u => u.id === S.devEdCoord) : null;
+  $("p-dev").innerHTML = `
+  <div class="card"><h2>Hospitais e setores</h2><p class="sub">Só o desenvolvedor cadastra, renomeia, desativa e exclui hospitais e setores. Cada setor tem um link próprio para os plantonistas.</p>
+    <form class="form" id="fHosp"><label>Nome do novo hospital<input id="hNome" required maxlength="80" placeholder="Hospital São Lucas"></label><button class="btn primary">Criar hospital</button></form>
+    ${P.hospitais.map((h, i) => `<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:12px">
+      <div class="li" style="border:0;padding:0"><div class="grow"><b style="font-size:15px">${esc(h.nome)}</b>${h.id === (S.hosp && S.hosp.id) ? ' <span class="tag">aberto agora</span>' : ""}${h.ativo ? "" : ' <span class="tag">desativado</span>'}</div>
+        ${h.id !== (S.hosp && S.hosp.id) ? `<button class="btn small" data-abrirh="${esc(h.token)}">Abrir</button>` : ""}<button class="btn small" data-renh="${h.id}">Renomear</button><button class="btn small" data-hativo="${h.id}">${h.ativo ? "Desativar" : "Reativar"}</button><button class="btn small danger" data-delh="${h.id}">Excluir</button></div>
+      <div class="list" style="margin-top:6px">${h.setores.map(x => `<div class="li"><div class="grow"><b>${esc(x.nome)}</b>${x.ativo ? "" : ' <span class="tag">arquivado</span>'}
+          <div class="meta">Coordenador: ${x.coords.length ? x.coords.map(u => `${esc(u.nome)} <button class="linkbtn" title="Tirar deste setor" data-desvinc="${u.id}|${x.id}">✕</button>`).join(", ") : "<b>nenhum</b>"}</div></div>
+        <select data-trocacoord="${x.id}" aria-label="Trocar coordenador" style="padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);max-width:190px"><option value="">${x.coords.length ? "Trocar coordenador…" : "Definir coordenador…"}</option>${coords.filter(u => u.status === "aprovado").map(u => `<option value="${u.id}">${esc(u.nome)}</option>`).join("")}</select>
+        <button class="btn small" data-dcopy="${esc(h.token)}|${x.id}">Copiar link</button><button class="btn small" data-dsetedit="${x.id}">Editar</button><button class="btn small ${x.ativo ? "danger" : ""}" data-dsetarq="${x.id}">${x.ativo ? "Arquivar" : "Reativar"}</button><button class="btn small danger" data-dsetdel="${x.id}">Excluir</button></div>`).join("") || `<div class="empty">Nenhum setor neste hospital.</div>`}</div>
+      <form class="form fSetorDev" data-h="${h.id}" data-i="${i}" style="margin-top:8px"><label>Novo setor<input name="nome" required maxlength="80" placeholder="UTI Adulto"></label><span class="vlbl">Plantonistas por turno:</span>${selVagas("dv" + i + "_")}<button class="btn">Criar setor</button></form></div>`).join("")}</div>
+
+  <div class="card"><h2>Coordenadores</h2><p class="sub">Cadastre pelo e-mail e marque os setores. Se a pessoa ainda não tem conta, aparece um link para ela criar a senha (mande pelo WhatsApp). Para trocar o coordenador de um setor, use "Trocar coordenador…" na lista acima.</p>
+    <form class="stack" id="fCoordDev" style="max-width:560px">
+      <label>E-mail<input id="dcEmail" type="email" required value="${esc(ed ? ed.email : "")}" ${ed ? "readonly" : ""} autocapitalize="none" spellcheck="false"></label>
+      <label>Nome<input id="dcNome" maxlength="80" value="${esc(ed ? ed.nome : "")}" placeholder="Dra. Maria Lima"></label>
+      <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:var(--muted)">Setores que vai coordenar</span>${checks(ed ? ed.setores : [])}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary">${ed ? "Salvar setores" : "Cadastrar coordenador"}</button>${ed ? `<button class="btn" type="button" data-edcoord="">Cancelar edição</button>` : ""}</div></form>
+    <div class="list" style="margin-top:12px">${coords.map(u => `<div class="li"><div class="grow"><b>${esc(u.nome)}</b> <span class="meta">${esc(u.email)}${u.status === "aprovado" ? "" : " · " + esc(STATUS_TXT[u.status] || u.status)}</span>
+        <div class="chips">${u.setores.map(id => `<span class="chip">${esc(nomeSet(id))}</span>`).join("") || `<span class="chip">sem setor</span>`}</div></div>
+      <button class="btn small" data-edcoord="${u.id}">Editar setores</button><button class="btn small" data-linksenha="${u.id}" data-nome="${esc(u.nome)}">Link de nova senha</button></div>`).join("") || `<div class="empty">Nenhum coordenador cadastrado.</div>`}</div></div>
+
+  <div class="card"><h2>Todos os usuários</h2><p class="sub">Contas da escala com perfil e status. "Trocar e-mail" serve também para quem ainda entra com o usuário antigo.</p>
+    <div class="tblwrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Status</th><th>Vínculo</th><th></th></tr></thead><tbody>
+    ${P.usuarios.map(u => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${esc(PERFIL_TXT[u.perfil] || u.perfil)}</td><td>${esc(STATUS_TXT[u.status] || u.status)}</td>
+      <td>${u.perfil === "plantonista" ? esc([u.medico_nome, u.setor_nome].filter(Boolean).join(" · ")) : u.perfil === "coordenador" ? esc(u.setores.map(nomeSet).join(", ")) : "acesso total"}</td>
+      <td style="white-space:nowrap">${u.id === S.conta.id ? "" : `${u.status === "pendente" ? `<button class="btn small primary" data-dstatus="${u.id}|aprovado">Aprovar</button>` : ""}${u.status === "aprovado" ? `<button class="btn small danger" data-dstatus="${u.id}|inativo">Desativar</button>` : u.status !== "pendente" ? `<button class="btn small" data-dstatus="${u.id}|aprovado">Reativar</button>` : ""}<button class="btn small" data-linksenha="${u.id}" data-nome="${esc(u.nome)}">Link de senha</button>`}<button class="btn small" data-demail="${u.id}">Trocar e-mail</button></td></tr>`).join("")}
+    </tbody></table></div></div>`;
+}
+async function carregarExtras(){
+  const [c, d] = await Promise.all([
+    S.coordSetores.length ? sb.rpc("escala_cadastros") : Promise.resolve({data:[]}),
+    ehDev() ? sb.rpc("escala_dev_painel") : Promise.resolve({data:null})]);
+  S.cadastros = c.data || []; S.devp = d.data || null;
+  const n = S.cadastros.filter(x => x.status === "pendente" && x.hospital_id === (S.hosp && S.hosp.id)).length;
+  const b = $("bCad"); b.textContent = n; b.hidden = !n;
+}
+async function devRecarregar(msg){ if (msg) toast(msg); await carregarConta(); await carregar(); }
 
 /* ---------- folha de ações de um plantão ---------- */
 function abrir(d,t,v){
@@ -839,23 +934,24 @@ function abrir(d,t,v){
     <div class="now">${e.medico ? `Escalado: <b>${esc(nome(e.medico))}</b>${e.ofertado?" · <b style='color:var(--oferta)'>oferecido para repasse</b>":""}` : `<b style="color:var(--vago)">Plantão vago</b>`}
     ${e.fixo ? `<div class="note">↻ Fixo: ${esc(regraTxt(d))}</div>`:""}</div>`;
   if (e.medico) { const outros = ondeEsta(e.medico, d, t).filter(o => o.s !== S.setor); if (outros.length) h += `<div class="alertbox">${esc(nome(e.medico))} também está escalado em ${esc(outros.map(o => nomeSetor(o.s)).join(", "))} neste horário.</div>`; }
-  if (!eu && !S.coord) {
-    h += `<div class="alertbox">Primeiro escolha o seu nome:</div><select id="euSheet"><option value="">— escolha —</option>${equipe().map(m=>`<option value="${m.id}">${esc(m.nome)}</option>`).join("")}</select>`;
-  }
+  // ações do plantonista: dependem só de o plantão ser dele (o banco confere de novo)
   const acts = [];
-  if (!futuro && !S.coord) acts.push(`<div class="note">Este plantão já passou. Somente a coordenação pode alterar.</div>`);
-  else if (eu && !membro(eu) && !S.coord) acts.push(`<div class="note">Você não está na equipe de ${esc(nomeSetor(S.setor))}. Peça à coordenação para incluir seu nome neste setor.</div>`);
-  else if (eu) {
-    const avisos = (!e.medico || e.ofertado) && e.medico !== eu ? conflitos(eu,d,t,v) : [];
+  if (!futuro) { if (!S.coord) acts.push(`<div class="note">Este plantão já passou. Somente a coordenação pode alterar.</div>`); }
+  else if (eu && e.medico === eu) {
+    acts.push(e.ofertado ? `<button class="btn" data-a="desofertar">Cancelar repasse</button>` : `<button class="btn primary" data-a="ofertar">Repassar plantão</button>`);
+    acts.push(`<div class="note" style="margin:0">Repassar: o plantão fica oferecido aos colegas e continua no seu nome até alguém assumir.</div>`);
+    acts.push(`<button class="btn" data-a="trocarMeu">Trocar por um plantão de colega…</button>`);
+  } else if (eu && e.medico) {
+    const avisos = e.ofertado ? conflitos(eu,d,t,v) : [];
     if (avisos.length) acts.push(`<div class="alertbox">Atenção: você ${avisos.join(" e ")}.</div>`);
-    if (!e.medico) acts.push(`<button class="btn primary" data-a="assumir">Ficar com este plantão</button>`);
-    else if (e.medico === eu) {
-      acts.push(e.ofertado ? `<button class="btn" data-a="desofertar">Cancelar oferta de repasse</button>` : `<button class="btn primary" data-a="ofertar">Oferecer para repasse (não posso ir)</button>`);
-      acts.push(`<button class="btn" data-a="trocarMeu">Trocar por um plantão de colega…</button>`);
-    } else {
-      if (e.ofertado) acts.push(`<button class="btn primary" data-a="assumirRep">Assumir este plantão (repasse)</button>`);
-      acts.push(`<button class="btn" data-a="trocarDele">Pedir troca: dou um plantão meu por este…</button>`);
-    }
+    if (e.ofertado && membro(eu)) acts.push(`<button class="btn primary" data-a="assumirRep">Assumir este plantão (repasse)</button>`);
+    acts.push(`<button class="btn" data-a="trocarDele">Solicitar troca</button>`);
+  } else if (eu && !e.medico) {
+    if (membro(eu)) {
+      const avisos = conflitos(eu,d,t,v);
+      if (avisos.length) acts.push(`<div class="alertbox">Atenção: você ${avisos.join(" e ")}.</div>`);
+      acts.push(`<button class="btn primary" data-a="assumir">Ficar com este plantão</button>`);
+    } else if (!S.coord) acts.push(`<div class="note">Para ficar com plantões vagos de ${esc(nomeSetor(S.setor))}, peça à coordenação para incluir seu nome na equipe deste setor.</div>`);
   }
   if (acts.length) h += `<div class="acts">${acts.join("")}</div>`;
   h += `<div id="pickArea"></div>`;
@@ -869,7 +965,6 @@ function abrir(d,t,v){
       <button class="btn primary" data-a="coordSalvar">Salvar</button></div>`;
   }
   $("sheet").innerHTML = h; $("sheet").dataset.slot = `${d}|${t}|${v}`;
-  const sel = $("euSheet"); if (sel) sel.onchange = () => { setEu(sel.value); abrir(d,t,v); };
   if ($("cMed")) {
     const eq = equipe(), ids = new Set(eq.map(m => m.id));
     const outros = S.medicos.filter(m => !ids.has(m.id) && (m.ativo || m.id === e.medico));
@@ -915,7 +1010,7 @@ async function acao(a){
     listaEscolha("Escolha o plantão do colega que você quer receber", it, x => proporTroca({d,t,v}, x));
   } else if (a === "trocarDele") {
     const it = plantoesDe(m => m === eu).map(x => ({...x, label:`Dou o meu: ${slotTxt(x.d,x.t,x.v)}`}));
-    listaEscolha(`Qual plantão seu você dá para ${nome(e.medico)}?`, it, x => proporTroca(x, {d,t,v,m:e.medico}));
+    listaEscolha(`Solicitar troca: qual plantão seu você dá para ${nome(e.medico)}?`, it, x => proporTroca(x, {d,t,v,m:e.medico}));
   } else if (a === "coordSalvar") {
     const novo = $("cMed").value || null; const fix = $("cFix").checked;
     if (fix && !novo) return toast("Escolha um médico para repetir todo mês.");
@@ -1037,10 +1132,9 @@ function csv(){
 async function copiar(txt, ok){ try { await navigator.clipboard.writeText(txt); toast(ok); } catch(e) { const ta = document.createElement("textarea"); ta.value = txt; document.body.append(ta); ta.select(); try { document.execCommand("copy"); toast(ok); } catch(_) { toast("Não consegui copiar. Selecione e copie manualmente."); } ta.remove(); } }
 
 /* ---------- eventos ---------- */
-function setEu(id){ S.eu = id; store.set("escala_eu", id); lembrarEu(); render(); }
 function irSetor(id){
   S.setor = id; S.cfg = cfgDe(id);
-  const u = new URL(location.href); u.search = "?setor=" + id; history.replaceState(null, "", u.toString());
+  const u = new URL(location.href); u.search = "?h=" + S.token + "&setor=" + id; history.replaceState(null, "", u.toString());
   render();
 }
 function abrirAba(tab){
@@ -1048,7 +1142,6 @@ function abrirAba(tab){
   document.querySelectorAll("nav.tabs button").forEach(x => x.setAttribute("aria-selected", x.dataset.tab === tab));
   document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== "p-" + tab);
 }
-$("eu").onchange = e => setEu(e.target.value);
 $("setorSel").onchange = e => { if (e.target.value) irSetor(e.target.value); };
 $("prev").onclick = () => { if (--S.mes < 0) { S.mes = 11; S.ano--; } carregar(); };
 $("next").onclick = () => { if (++S.mes > 11) { S.mes = 0; S.ano++; } carregar(); };
@@ -1064,7 +1157,14 @@ document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => abri
 document.addEventListener("change", async ev => {
   if (ev.target.id === "histSo") renderHist();
   if (ev.target.id === "hospSel") trocarHosp(ev.target.value);
-  if (ev.target.id === "addCoordSel" && ev.target.value) { const { error } = await sb.rpc("escala_add_coord", {p_user:ev.target.value, p_hospital:S.hosp.id}); if (error) toast(error.message); else toast("Coordenador incluído neste hospital."); await carregarConta(); render(); }
+  const tc = ev.target.closest && ev.target.closest("[data-trocacoord]");
+  if (tc && tc.value) { // troca o coordenador do setor: tira os atuais e coloca o escolhido
+    const x = devSetor(tc.dataset.trocacoord), novo = tc.value;
+    for (const u of x.coords.filter(u => u.id !== novo)) { const r = await sb.rpc("escala_dev_vincular", {p_user:u.id, p_setor:x.id, p_vincular:false}); if (r.error) return toast(r.error.message); }
+    const { error } = await sb.rpc("escala_dev_vincular", {p_user:novo, p_setor:x.id, p_vincular:true});
+    if (error) return toast(error.message);
+    return devRecarregar(`Coordenador de ${x.nome} definido.`);
+  }
 });
 function mostrarConvite(tk, titulo, texto){
   const link = linkConvite(tk);
@@ -1076,35 +1176,46 @@ function mostrarConvite(tk, titulo, texto){
   $("cvCopiar").onclick = () => copiar(link, "Link copiado.");
 }
 async function acaoConta(a){
-  if (a === "entrar") return abrirLogin();
   if (a === "sair") return sair();
-  if (a === "convidar") {
-    const { data:tk, error } = await sb.rpc("escala_criar_convite", {p_tipo:"coord", p_hospital:S.hosp.id, p_user:null});
-    if (error) return toast(error.message);
-    await carregarConta(); render();
-    mostrarConvite(tk, "Convite de coordenador", `Convite para coordenar a escala de ${S.hosp.nome}. Abra o link, escolha seu usuário e senha (o link só funciona uma vez):`);
-  }
+  if (a === "verificar") { await carregarConta(); if (S.conta && S.conta.status === "pendente") toast("Ainda aguardando aprovação."); return telaConta(); }
+  if (a === "refazer") return telaCadastro(true);
+  if (a === "cadastro") return telaCadastro(false);
+  if (a === "voltarLogin") return telaLogin();
+  if (a === "esqueci") return telaEsqueci();
+  if (a === "trocarUsuario") { esquecerLogin(); await sb.auth.signOut(); S.conta = null; return telaLogin(); }
 }
 document.addEventListener("click", async ev => {
   const a2 = ev.target.closest("[data-a2]"); if (a2) { a2.disabled = true; try { await acaoConta(a2.dataset.a2); } finally { a2.disabled = false; } return; }
-  const ah = ev.target.closest("[data-abrirh]"); if (ah) { const tk = ah.dataset.abrirh; if ($("app").hidden) { S.token = tk; S.hosp = null; S.carregado = false; if (S.conta) store.set("escala_coord_hosp", tk); carregar(); } else { trocarHosp(tk); window.scrollTo(0,0); } return; }
-  const ec = ev.target.closest("[data-enviaconv]"); if (ec) return mostrarConvite(ec.dataset.enviaconv, "Convite de coordenador", `Convite para coordenar a escala de ${S.hosp.nome}. Abra o link, escolha seu usuário e senha (o link só funciona uma vez):`);
-  const cc = ev.target.closest("[data-cancconv]"); if (cc) { const { error } = await sb.rpc("escala_cancelar_convite", {p_token:cc.dataset.cancconv}); if (error) toast(error.message); else toast("Convite cancelado."); await carregarConta(); render(); return; }
-  const ns = ev.target.closest("[data-novasenha]"); if (ns) { const u = (S.conta.usuarios||[]).find(x => x.user_id === ns.dataset.novasenha);
-    const { data:tk, error } = await sb.rpc("escala_criar_convite", {p_tipo:"senha", p_hospital:null, p_user:ns.dataset.novasenha}); if (error) return toast(error.message);
-    return mostrarConvite(tk, `Nova senha para ${u ? u.nome : "coordenador"}`, `Link para criar uma nova senha na escala (usuário: ${u ? u.usuario : ""}). Vale 2 dias e só funciona uma vez:`); }
-  const rc = ev.target.closest("[data-rmcoord]"); if (rc) { const hc = S.conta.hospitais.find(h => h.id === S.hosp.id); const u = hc && hc.coords.find(x => x.user_id === rc.dataset.rmcoord);
-    confirmar("Remover coordenador", `Remover <b>${esc(u ? u.nome : "")}</b> da coordenação de <b>${esc(S.hosp.nome)}</b>? Se a pessoa não coordenar nenhum outro hospital, o usuário dela é apagado.`, "Remover",
-      async () => { const { error } = await sb.rpc("escala_remover_coord", {p_user:rc.dataset.rmcoord, p_hospital:S.hosp.id}); if (error) toast(error.message); else toast("Coordenador removido."); await carregarConta(); if (!S.conta) { S.coord = false; } carregar(); }); return; }
-  const rh = ev.target.closest("[data-renh]"); if (rh) { const h = S.conta.hospitais.find(x => x.id === rh.dataset.renh);
+  const ah = ev.target.closest("[data-abrirh]"); if (ah) { const tk = ah.dataset.abrirh; if ($("app").hidden) { S.token = tk; S.hosp = null; S.carregado = false; carregar(); } else { trocarHosp(tk); window.scrollTo(0,0); } return; }
+  const ap = ev.target.closest("[data-aprovar]"); if (ap) { ap.disabled = true; const { error } = await sb.rpc("escala_aprovar_cadastro", {p_user:ap.dataset.aprovar, p_aprovar:true}); if (error) { ap.disabled = false; return toast(error.message); } toast("Cadastro aprovado. O plantonista já pode ver a escala."); return carregar(); }
+  const rc = ev.target.closest("[data-recusar]"); if (rc) { confirmar("Recusar cadastro", `Recusar o cadastro de <b>${esc(rc.dataset.nome)}</b>? A pessoa verá que o cadastro não foi aprovado e poderá escolher o nome de novo.`, "Recusar",
+      async () => { const { error } = await sb.rpc("escala_aprovar_cadastro", {p_user:rc.dataset.recusar, p_aprovar:false}); if (error) return toast(error.message); toast("Cadastro recusado."); carregar(); }); return; }
+  const ds0 = ev.target.closest("[data-desativar]"); if (ds0) { confirmar("Tirar acesso", `Tirar o acesso de <b>${esc(ds0.dataset.nome)}</b> à escala? O nome continua na escala; só a conta deixa de entrar.`, "Tirar acesso",
+      async () => { const { error } = await sb.rpc("escala_desativar_acesso", {p_user:ds0.dataset.desativar}); if (error) return toast(error.message); toast("Acesso retirado."); carregar(); }); return; }
+  const ls = ev.target.closest("[data-linksenha]"); if (ls) { const { data:tk, error } = await sb.rpc("escala_link_senha", {p_user:ls.dataset.linksenha}); if (error) return toast(error.message);
+    return mostrarConvite(tk, `Nova senha para ${ls.dataset.nome}`, `Link para criar uma nova senha na Escala de Plantões. Vale 2 dias e só funciona uma vez:`); }
+  const dst = ev.target.closest("[data-dstatus]"); if (dst) { const [u, st] = dst.dataset.dstatus.split("|"); const { error } = await sb.rpc("escala_dev_status", {p_user:u, p_status:st}); if (error) return toast(error.message); return devRecarregar("Status atualizado."); }
+  const dem = ev.target.closest("[data-demail]"); if (dem) { const u = S.devp.usuarios.find(x => x.id === dem.dataset.demail);
+    $("sheet").innerHTML = `<h3>Trocar e-mail de login</h3><p class="note" style="margin:0">${esc(u.nome)} passa a entrar com o e-mail novo. A senha continua a mesma.</p><form class="stack" id="fEmailDev" data-u="${u.id}"><label>E-mail<input id="deEmail" type="email" required value="${esc(u.email.endsWith(DOMINIO) ? "" : u.email)}" autocapitalize="none"></label><button class="btn primary">Salvar</button></form>`;
+    if (!$("dlg").open) $("dlg").showModal(); return; }
+  const edc = ev.target.closest("[data-edcoord]"); if (edc) { S.devEdCoord = edc.dataset.edcoord || null; renderDev(); $("fCoordDev").scrollIntoView({block:"center"}); return; }
+  const dvc = ev.target.closest("[data-desvinc]"); if (dvc) { const [u, st] = dvc.dataset.desvinc.split("|"); const { error } = await sb.rpc("escala_dev_vincular", {p_user:u, p_setor:st, p_vincular:false}); if (error) return toast(error.message); return devRecarregar("Coordenador retirado do setor."); }
+  const hat = ev.target.closest("[data-hativo]"); if (hat) { const h = S.devp.hospitais.find(x => x.id === hat.dataset.hativo); const { error } = await sb.rpc("escala_salvar_hospital", {p_id:h.id, p_nome:h.nome, p_ativo:!h.ativo}); if (error) return toast(error.message); return devRecarregar(h.ativo ? "Hospital desativado." : "Hospital reativado."); }
+  const dcp = ev.target.closest("[data-dcopy]"); if (dcp) { const [tk, st] = dcp.dataset.dcopy.split("|"); return copiar(linkHosp(tk, st), `Link de ${devSetor(st).nome} copiado.`); }
+  const dse = ev.target.closest("[data-dsetedit]"); if (dse) { editarSetor(devSetor(dse.dataset.dsetedit)); return; }
+  const dsa = ev.target.closest("[data-dsetarq]"); if (dsa) { const x = devSetor(dsa.dataset.dsetarq); const { error } = await sb.rpc("escala_salvar_setor", {p_hospital:x.hid, p_id:x.id, p_nome:x.nome, p_dados:x.dados, p_ativo:!x.ativo, p_por:por()}); if (error) return toast(error.message); return devRecarregar(x.ativo ? "Setor arquivado." : "Setor reativado."); }
+  const dsd = ev.target.closest("[data-dsetdel]"); if (dsd) { const x = devSetor(dsd.dataset.dsetdel);
+    confirmar("Excluir setor", `Excluir o setor <b>${esc(x.nome)}</b> (${esc(x.hosp)})? Toda a escala, os plantões fixos e as trocas deste setor serão apagados para sempre. Os médicos continuam cadastrados. Se quiser só esconder o setor, use "Arquivar".`, "Excluir setor",
+      async () => { const { error } = await sb.rpc("escala_excluir_setor", {p_id:x.id, p_por:por()}); if (error) return toast(error.message); devRecarregar("Setor excluído."); }); return; }
+  const rh = ev.target.closest("[data-renh]"); if (rh) { const h = S.devp.hospitais.find(x => x.id === rh.dataset.renh);
     $("sheet").innerHTML = `<h3>Renomear hospital</h3><form class="stack" id="fRenH" data-id="${h.id}"><label>Nome<input id="rhNome" value="${esc(h.nome)}" required maxlength="80"></label><button class="btn primary">Salvar</button></form>`;
     if (!$("dlg").open) $("dlg").showModal(); return; }
-  const dh = ev.target.closest("[data-delh]"); if (dh) { const h = S.conta.hospitais.find(x => x.id === dh.dataset.delh);
-    confirmar("Excluir hospital", `Excluir <b>${esc(h.nome)}</b>? Todos os setores, médicos, escalas e o histórico deste hospital serão apagados para sempre. Os coordenadores perdem o acesso a ele.`, "Excluir hospital",
+  const dh = ev.target.closest("[data-delh]"); if (dh) { const h = S.devp.hospitais.find(x => x.id === dh.dataset.delh);
+    confirmar("Excluir hospital", `Excluir <b>${esc(h.nome)}</b>? Todos os setores, médicos, escalas e o histórico deste hospital serão apagados para sempre. Se quiser só esconder, use "Desativar".`, "Excluir hospital",
       async () => { const { error } = await sb.rpc("escala_excluir_hospital", {p_id:h.id}); if (error) return toast(error.message); toast("Hospital excluído.");
         salvarHosps(meusHosp().filter(x => x.token !== h.token)); await carregarConta(); if (h.id === S.hosp.id) { S.hosp = null; S.carregado = false; S.token = (S.conta.hospitais[0] || {}).token || ""; if (!S.token) return telaInicio(); } carregar(); }); return; }
   const s = ev.target.closest("[data-s]"); if (s) { const [d,t,v] = s.dataset.s.split("|"); abrir(d,t,+v); return; }
-  const a = ev.target.closest("[data-a]"); if (a) { if (!S.eu && !S.coord) return toast("Escolha seu nome primeiro."); a.disabled = true; try { await acao(a.dataset.a); } finally { a.disabled = false; } return; }
+  const a = ev.target.closest("[data-a]"); if (a) { if (!S.eu && !S.coord) return toast("Sua conta não está ligada a um nome da escala. Fale com a coordenação."); a.disabled = true; try { await acao(a.dataset.a); } finally { a.disabled = false; } return; }
   const tr = ev.target.closest("[data-troca]"); if (tr) { tr.disabled = true; await rpc("escala_troca_responder", {p_token:S.token, p_id:+tr.dataset.troca, p_status:tr.dataset.st, p_por:por()}, tr.dataset.st==="aceita" ? "Pedido processado. Confira a escala." : "Pedido atualizado."); return; }
   if (ev.target.id === "copiaLink") return copiar($("lnk").textContent, "Link copiado.");
   const ir = ev.target.closest("[data-irsetor]"); if (ir) { irSetor(ir.dataset.irsetor); abrirAba("escala"); window.scrollTo(0,0); return; }
@@ -1122,7 +1233,7 @@ document.addEventListener("click", async ev => {
   const rf = ev.target.closest("[data-rmfx]"); if (rf) { const f = S.fixos.find(x => x.id == rf.dataset.rmfx); await rpc("escala_fixar", {p_setor:f.setor_id, p_dow:f.dow, p_nth:f.nth, p_turno:f.turno, p_vaga:f.vaga, p_medico:null, p_desde:iso(S.ano,S.mes,1), p_por:por()}, "Plantão fixo encerrado."); return; }
   const rfe = ev.target.closest("[data-rmfer]"); if (rfe) {
     const d = rfe.dataset.rmfer;
-    for (const x of S.setores.filter(x => (x.dados.feriados||[]).some(f => f.data === d))) {
+    for (const x of S.setores.filter(x => S.coordSetores.includes(x.id) && (x.dados.feriados||[]).some(f => f.data === d))) {
       const { error } = await sb.rpc("escala_salvar_setor", {p_hospital:S.hosp.id, p_id:x.id, p_nome:x.nome, p_dados:{...x.dados, feriados:x.dados.feriados.filter(f => f.data !== d)}, p_ativo:x.ativo, p_por:por()});
       if (error) { toast(error.message); break; }
     }
@@ -1155,41 +1266,96 @@ function editarMed(m){
     if (await rpc("escala_salvar_medico", {p_hospital:S.hosp.id, p_id:m.id, p_nome:$("eNome").value, p_crm:$("eCrm").value, p_rqe:$("eRqe").value, p_especialidade:$("eEsp").value, p_telefone:$("eTel").value, p_setores:setores, p_ativo:m.ativo, p_por:por()}, "Dados salvos.")) $("dlg").close(); };
 }
 document.addEventListener("submit", async ev => {
-  const f = ev.target; if (!["fMed","fCfg","fFer","fSetor","fLogin","fLogin2","fConvite","fHosp","fHospNovo","fRenH"].includes(f.id)) return; ev.preventDefault();
+  const f = ev.target; if (!["fMed","fCfg","fFer","fSetor","fLogin","fConvite","fHosp","fHospNovo","fRenH","fCadastro","fEsqueci","fNovaSenha","fCoordDev","fEmailDev"].includes(f.id) && !f.classList.contains("fSetorDev")) return; ev.preventDefault();
   const btn = f.querySelector("button:not([type=button])"); if (btn) btn.disabled = true;
   try { await enviarForm(f); } finally { if (btn && btn.isConnected) btn.disabled = false; }
 });
 async function enviarForm(f){
-  if (f.id === "fLogin" || f.id === "fLogin2") {
-    const two = f.id === "fLogin2"; const usr0 = $(two ? "lgU2" : "lgU").value; const err = await entrar($(two ? "lgU2" : "lgU").value, $(two ? "lgS2" : "lgS").value);
-    if (err) { if (two) { telaInicio(err); $("lgU2").value = usr0; } else abrirLogin(err, usr0); return; }
-    if ($("dlg").open) $("dlg").close();
-    return aposEntrar();
+  if (f.id === "fLogin") {
+    const email = f.dataset.email || $("lgU").value; const err = await entrar(email, $("lgS").value);
+    if (err) { telaLogin(err); if ($("lgU")) $("lgU").value = email; return; }
+    return telaConta();
+  }
+  if (f.id === "fCadastro") {
+    const box = $("cdErr"); const showErr = m => { box.innerHTML = `<div class="errbox">${esc(m)}</div>`; box.scrollIntoView({block:"center"}); };
+    const setor = $("cdSetor").value, med = $("cdMed").value;
+    if (!setor || !med) return showErr("Escolha o setor e o seu nome.");
+    if (f.dataset.refazer) {
+      const { error } = await sb.rpc("escala_solicitar_vinculo", {p_token:S.token || null, p_setor:setor, p_medico:med});
+      if (error) return showErr(error.message);
+      await carregarConta(); return telaConta();
+    }
+    const email = $("cdEmail").value.trim().toLowerCase(), s1 = $("cdS1").value;
+    if (s1.length < 6) return showErr("A senha precisa ter pelo menos 6 caracteres.");
+    if (s1 !== $("cdS2").value) return showErr("As duas senhas não são iguais.");
+    const { error } = await sb.rpc("escala_cadastrar_plantonista", {p_token:S.token || null, p_setor:setor, p_medico:med, p_email:email, p_senha:s1});
+    if (error) return showErr(error.message);
+    S.setor = setor;
+    const e2 = await entrar(email, s1); if (e2) return telaLogin(e2);
+    return telaConta();
+  }
+  if (f.id === "fEsqueci") {
+    const em = $("esqEmail").value.trim().toLowerCase(), box = $("esqMsg");
+    if (em.endsWith(DOMINIO)) { box.innerHTML = `<div class="errbox">Esta conta ainda usa o login antigo. Peça ao desenvolvedor um link de nova senha.</div>`; return; }
+    const { error } = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname });
+    if (error) { box.innerHTML = `<div class="errbox">${esc(/rate|seconds/i.test(error.message) ? "Aguarde um pouco antes de pedir outro link." : error.message)}</div>`; return; }
+    box.innerHTML = `<div class="note" style="background:var(--surface2);padding:8px 10px;border-radius:8px">Se o e-mail estiver cadastrado, o link chega em alguns minutos. Confira também a caixa de spam. Se não chegar, peça ao coordenador um "link de nova senha".</div>`;
+    return;
+  }
+  if (f.id === "fNovaSenha") {
+    const s1 = $("nsS1").value, box = $("nsErr");
+    if (s1.length < 6) { box.innerHTML = `<div class="errbox">A senha precisa ter pelo menos 6 caracteres.</div>`; return; }
+    if (s1 !== $("nsS2").value) { box.innerHTML = `<div class="errbox">As duas senhas não são iguais.</div>`; return; }
+    const { error } = await sb.auth.updateUser({ password: s1 });
+    if (error) { box.innerHTML = `<div class="errbox">${esc(/session/i.test(error.message) ? "O link expirou. Peça um novo em \"Esqueci minha senha\"." : error.message)}</div>`; return; }
+    S.recuperando = false; history.replaceState(null, "", location.pathname + location.search);
+    toast("Senha alterada."); const c = await carregarConta(); if (c) salvarLogin(c.email, c.medico_nome || c.nome);
+    return telaConta();
   }
   if (f.id === "fConvite") {
     const box = $("cvErr"); const showErr = m => box.innerHTML = `<div class="errbox">${esc(m)}</div>`;
+    if ($("cvS1").value.length < 6) return showErr("A senha precisa ter pelo menos 6 caracteres.");
     if ($("cvS1").value !== $("cvS2").value) return showErr("As duas senhas não são iguais.");
-    const usuario = f.dataset.tipo === "senha" ? f.dataset.usuario : $("cvUser").value;
-    const { data:usr, error } = await sb.rpc("escala_convite_usar", {p_token:f.dataset.tk, p_usuario:usuario, p_nome: $("cvNome") ? $("cvNome").value : "", p_senha:$("cvS1").value});
+    const { data:email, error } = await sb.rpc("escala_convite_usar", {p_token:f.dataset.tk, p_usuario:"", p_nome:"", p_senha:$("cvS1").value});
     if (error) return showErr(error.message);
     history.replaceState(null, "", location.pathname);
-    const e2 = await entrar(usr, $("cvS1").value);
-    if (e2) { telaInicio("Acesso criado. Agora entre com seu usuário e senha."); return; }
-    return aposEntrar();
+    const e2 = await entrar(email, $("cvS1").value);
+    if (e2) return telaLogin("Senha criada. Agora entre com seu e-mail e senha.");
+    return telaConta();
+  }
+  if (f.id === "fCoordDev") {
+    const setores = [...document.querySelectorAll('input[name="dcSet"]:checked')].map(x => x.value);
+    const email = $("dcEmail").value.trim();
+    const { data:r, error } = await sb.rpc("escala_dev_salvar_coordenador", {p_email:email, p_nome:$("dcNome").value, p_setores:setores});
+    if (error) return toast(error.message);
+    S.devEdCoord = null; await devRecarregar("Coordenador salvo.");
+    if (r && r.token) mostrarConvite(r.token, "Coordenador cadastrado", `Você foi cadastrado(a) como coordenador(a) na Escala de Plantões. Abra o link para criar sua senha (entra com o e-mail ${email}). Vale 7 dias e só funciona uma vez:`);
+    return;
+  }
+  if (f.id === "fEmailDev") {
+    const { error } = await sb.rpc("escala_dev_trocar_email", {p_user:f.dataset.u, p_email:$("deEmail").value});
+    if (error) return toast(error.message);
+    $("dlg").close(); return devRecarregar("E-mail alterado.");
+  }
+  if (f.classList.contains("fSetorDev")) {
+    const dados = JSON.parse(JSON.stringify(MODELO)); dados.vagasTurno = lerVagas("dv" + f.dataset.i + "_"); dados.vagas = Math.max(...Object.values(dados.vagasTurno));
+    const { error } = await sb.rpc("escala_salvar_setor", {p_hospital:f.dataset.h, p_id:null, p_nome:f.elements.nome.value, p_dados:dados, p_ativo:true, p_por:por()});
+    if (error) return toast(error.message);
+    return devRecarregar("Setor criado. Agora defina o coordenador e cadastre os médicos.");
   }
   if (f.id === "fHosp" || f.id === "fHospNovo") {
     const nm = $(f.id === "fHosp" ? "hNome" : "hnNome").value;
     const { error } = await sb.rpc("escala_salvar_hospital", {p_id:null, p_nome:nm, p_ativo:true});
     if (error) return toast(error.message);
     await carregarConta(); const h = S.conta.hospitais.find(x => x.nome === nm.trim());
-    toast("Hospital criado. Agora crie os setores e convide o coordenador.");
-    if (h) { S.token = h.token; S.hosp = null; S.carregado = false; S.setor = ""; store.set("escala_coord_hosp", h.token); await carregar(); abrirAba("coord"); }
+    toast("Hospital criado. Agora crie os setores e defina o coordenador.");
+    if (h) { S.token = h.token; S.hosp = null; S.carregado = false; S.setor = ""; await carregar(); abrirAba("dev"); }
     return;
   }
   if (f.id === "fRenH") {
     const { error } = await sb.rpc("escala_salvar_hospital", {p_id:f.dataset.id, p_nome:$("rhNome").value, p_ativo:true});
     if (error) return toast(error.message);
-    $("dlg").close(); toast("Nome salvo."); await carregarConta(); return carregar();
+    $("dlg").close(); return devRecarregar("Nome salvo.");
   }
   if (f.id === "fSetor") {
     const dados = JSON.parse(JSON.stringify(MODELO)); dados.vagasTurno = lerVagas("sV"); dados.vagas = Math.max(...Object.values(dados.vagasTurno));
@@ -1208,16 +1374,17 @@ window.addEventListener("hashchange", () => { const m = location.hash.match(/con
 window.addEventListener("resize", () => document.documentElement.style.setProperty("--hh", $("hdr").offsetHeight + "px"));
 
 /* início */
+sb.auth.onAuthStateChange(ev => { if (ev === "PASSWORD_RECOVERY") { S.recuperando = true; telaNovaSenha(); } });
 (async () => {
   const conv = location.hash.match(/convite=([0-9a-f]+)/);
   if (conv) return telaConvite(conv[1]);
+  // volta do e-mail "Esqueci minha senha"
+  if (/type=recovery/.test(location.hash)) { S.recuperando = true; return telaNovaSenha(); }
+  if (/error_description=/.test(location.hash)) { const m = decodeURIComponent((location.hash.match(/error_description=([^&]+)/) || [])[1] || "").replace(/\+/g, " "); history.replaceState(null, "", location.pathname + location.search); return telaLogin(/expired|invalid/i.test(m) ? "O link de nova senha expirou. Peça outro em \"Esqueci minha senha\"." : m); }
   try { await carregarConta(); } catch(e) {}
-  if (!S.token && !S.setorLegado) {
-    if (S.conta) { const meus = S.conta.hospitais.map(h => h.token), ult = store.get("escala_coord_hosp"); S.token = meus.includes(ult) ? ult : (meus[0] || ""); }
-    else { const ult = store.get("escala_ultimo"); S.token = hospSalvo(ult) ? ult : ((meusHosp()[0] || {}).token || ""); }
-  }
-  if (!S.token && !S.setorLegado) return telaInicio();
-  carregar();
+  if (S.recuperando) return;
+  if (!S.conta) return telaLogin();
+  telaConta();
 })();
 </script>
 </body>
