@@ -594,7 +594,7 @@ function telaLogin(msg){
         <button class="btn primary">Entrar</button></form>
       <p style="margin:12px 0 0;display:flex;gap:16px;flex-wrap:wrap"><button class="linkbtn" data-a2="esqueci">Esqueci minha senha</button><button class="linkbtn" data-a2="trocarUsuario">Não é você? Trocar usuário</button></p>`
     : `<form class="stack" id="fLogin">
-        <label>Login<input id="lgU" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="seu login"></label>
+        <label>Login ou e-mail<input id="lgU" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="seu login ou e-mail"></label>
         <label>Senha<input id="lgS" type="password" autocomplete="current-password" required></label>
         <button class="btn primary">Entrar</button></form>
       <p style="margin:12px 0 0"><button class="linkbtn" data-a2="esqueci">Esqueci minha senha</button></p>
@@ -617,8 +617,8 @@ async function telaCadastro(refazer, setorEsc){
       <label>Setor<select id="cdSetor" required>${setorOk ? "" : `<option value="">— escolha o setor —</option>`}${sets.map(x => `<option value="${x.id}" ${x.id === setorOk ? "selected" : ""}>${esc(x.nome)}</option>`).join("")}</select></label>
       <label>Seu nome na lista de plantonistas<select id="cdMed" required><option value="">— escolha o seu nome —</option>${meds.map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join("")}</select></label>
       ${setorOk && !meds.length ? `<p class="note" style="margin:0">Nenhum nome disponível neste setor. Peça à coordenação para cadastrar o seu nome na escala.</p>` : ""}
-      ${refazer ? "" : `<label>Crie seu login<input id="cdEmail" type="text" required maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: ana.souza"></label>
-      <p class="note" style="margin:-4px 0 0">É com ele que você entra. Letras sem acento, números, ponto ou traço, sem espaços.</p>
+      ${refazer ? "" : `<label>Crie seu login ou use seu e-mail<input id="cdEmail" type="text" required maxlength="80" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: ana.souza ou ana@gmail.com"></label>
+      <p class="note" style="margin:-4px 0 0">É com ele que você entra. Login: letras sem acento, números, ponto ou traço, sem espaços. Se usar e-mail, poderá receber o link de "Esqueci minha senha" por e-mail.</p>
       <label>Senha (mínimo 6 caracteres)<input id="cdS1" type="password" required minlength="6" autocomplete="new-password"></label>
       <label>Confirme a senha<input id="cdS2" type="password" required minlength="6" autocomplete="new-password"></label>`}
       <button class="btn primary">${refazer ? "Enviar para aprovação" : "Criar cadastro"}</button>
@@ -628,11 +628,11 @@ async function telaCadastro(refazer, setorEsc){
   const lg = $("cdEmail"); if (lg) lg.oninput = () => { const v = limpaLogin(lg.value); if (v !== lg.value) lg.value = v; };
 }
 function telaEsqueci(){
+  const salvo = loginSalvo(); const em = salvo && !salvo.email.endsWith(DOMINIO) ? salvo.email : "";
   mostrarFora(`<div class="card"><h1>Esqueci minha senha</h1>
-    <p class="sub">Peça ao <b>coordenador do seu setor</b> um <b>"Link de nova senha"</b>. Ele manda o link pelo WhatsApp; você abre, cria a senha nova e já entra.</p>
-    <p class="sub">Coordenadores: peçam o link ao desenvolvedor.</p>
-    <details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px;color:var(--muted)">Cadastrei um e-mail de verdade no lugar do login</summary>
-    <form class="stack" id="fEsqueci" style="margin-top:8px"><div id="esqMsg"></div><label>E-mail<input id="esqEmail" type="email" required autocapitalize="none" spellcheck="false" autocomplete="email"></label><button class="btn primary">Enviar link por e-mail</button></form></details>
+    <p class="sub"><b>Entra com e-mail?</b> Digite abaixo e enviaremos um link para criar a senha nova.</p>
+    <form class="stack" id="fEsqueci"><div id="esqMsg"></div><label>E-mail<input id="esqEmail" type="text" inputmode="email" required value="${esc(em)}" autocapitalize="none" spellcheck="false" autocomplete="email"></label><button class="btn primary">Enviar link por e-mail</button></form>
+    <p class="sub" style="margin-top:14px"><b>Entra com login?</b> Peça ao coordenador do seu setor um "Link de nova senha". Ele manda pelo WhatsApp; você abre, cria a senha nova e já entra. Coordenadores pedem o link ao desenvolvedor.</p>
     <p style="margin:12px 0 0"><button class="linkbtn" data-a2="voltarLogin">Voltar</button></p></div>`);
 }
 function telaNovaSenha(msg){
@@ -905,9 +905,9 @@ function renderDev(){
         <button class="btn small" data-dcopy="${esc(h.token)}|${x.id}">Copiar link</button><button class="btn small" data-dsetedit="${x.id}">Editar</button><button class="btn small ${x.ativo ? "danger" : ""}" data-dsetarq="${x.id}">${x.ativo ? "Arquivar" : "Reativar"}</button><button class="btn small danger" data-dsetdel="${x.id}">Excluir</button></div>`).join("") || `<div class="empty">Nenhum setor neste hospital.</div>`}</div>
       <form class="form fSetorDev" data-h="${h.id}" data-i="${i}" style="margin-top:8px"><label>Novo setor<input name="nome" required maxlength="80" placeholder="UTI Adulto"></label><span class="vlbl">Plantonistas por turno:</span>${selVagas("dv" + i + "_")}<button class="btn">Criar setor</button></form></div>`).join("")}</div>
 
-  <div class="card"><h2>Coordenadores</h2><p class="sub">Escolha um login para a pessoa e marque os setores. Se a conta é nova, aparece um link para ela criar a senha (mande pelo WhatsApp). Para trocar o coordenador de um setor, use "Trocar coordenador…" na lista acima.</p>
+  <div class="card"><h2>Coordenadores</h2><p class="sub">Escolha um login (ou use o e-mail da pessoa) e marque os setores. Se a conta é nova, aparece um link para ela criar a senha (mande pelo WhatsApp). Para trocar o coordenador de um setor, use "Trocar coordenador…" na lista acima.</p>
     <form class="stack" id="fCoordDev" style="max-width:560px">
-      <label>Login do coordenador<input id="dcEmail" type="text" required maxlength="60" value="${esc(ed ? loginDe(ed.email) : "")}" ${ed ? "readonly" : ""} autocapitalize="none" spellcheck="false" placeholder="ex.: maria.lima"></label>
+      <label>Login ou e-mail do coordenador<input id="dcEmail" type="text" required maxlength="80" value="${esc(ed ? loginDe(ed.email) : "")}" ${ed ? "readonly" : ""} autocapitalize="none" spellcheck="false" placeholder="ex.: maria.lima"></label>
       <label>Nome<input id="dcNome" maxlength="80" value="${esc(ed ? ed.nome : "")}" placeholder="Dra. Maria Lima"></label>
       <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:var(--muted)">Setores que vai coordenar</span>${checks(ed ? ed.setores : [])}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary">${ed ? "Salvar setores" : "Cadastrar coordenador"}</button>${ed ? `<button class="btn" type="button" data-edcoord="">Cancelar edição</button>` : ""}</div></form>
@@ -1202,7 +1202,7 @@ document.addEventListener("click", async ev => {
     return mostrarConvite(tk, `Nova senha para ${ls.dataset.nome}`, `Link para criar uma nova senha na Escala de Plantões. Vale 2 dias e só funciona uma vez:`); }
   const dst = ev.target.closest("[data-dstatus]"); if (dst) { const [u, st] = dst.dataset.dstatus.split("|"); const { error } = await sb.rpc("escala_dev_status", {p_user:u, p_status:st}); if (error) return toast(error.message); return devRecarregar("Status atualizado."); }
   const dem = ev.target.closest("[data-demail]"); if (dem) { const u = S.devp.usuarios.find(x => x.id === dem.dataset.demail);
-    $("sheet").innerHTML = `<h3>Trocar login</h3><p class="note" style="margin:0">${esc(u.nome)} passa a entrar com o login novo. A senha continua a mesma.</p><form class="stack" id="fEmailDev" data-u="${u.id}"><label>Login<input id="deEmail" type="text" required maxlength="60" value="${esc(loginDe(u.email))}" autocapitalize="none" spellcheck="false"></label><button class="btn primary">Salvar</button></form>`;
+    $("sheet").innerHTML = `<h3>Trocar login</h3><p class="note" style="margin:0">${esc(u.nome)} passa a entrar com o login (ou e-mail) novo. A senha continua a mesma.</p><form class="stack" id="fEmailDev" data-u="${u.id}"><label>Login ou e-mail<input id="deEmail" type="text" required maxlength="80" value="${esc(loginDe(u.email))}" autocapitalize="none" spellcheck="false"></label><button class="btn primary">Salvar</button></form>`;
     if (!$("dlg").open) $("dlg").showModal(); return; }
   const edc = ev.target.closest("[data-edcoord]"); if (edc) { S.devEdCoord = edc.dataset.edcoord || null; renderDev(); $("fCoordDev").scrollIntoView({block:"center"}); return; }
   const dvc = ev.target.closest("[data-desvinc]"); if (dvc) { const [u, st] = dvc.dataset.desvinc.split("|"); const { error } = await sb.rpc("escala_dev_vincular", {p_user:u, p_setor:st, p_vincular:false}); if (error) return toast(error.message); return devRecarregar("Coordenador retirado do setor."); }
@@ -1302,7 +1302,7 @@ async function enviarForm(f){
   }
   if (f.id === "fEsqueci") {
     const em = $("esqEmail").value.trim().toLowerCase(), box = $("esqMsg");
-    if (em.endsWith(DOMINIO)) { box.innerHTML = `<div class="errbox">Esta conta ainda usa o login antigo. Peça ao desenvolvedor um link de nova senha.</div>`; return; }
+    if (!em.includes("@") || em.endsWith(DOMINIO)) { box.innerHTML = `<div class="errbox">Quem entra com login (sem e-mail) recebe a senha nova pelo coordenador: peça a ele um "Link de nova senha".</div>`; return; }
     const { error } = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname });
     if (error) { box.innerHTML = `<div class="errbox">${esc(/rate|seconds/i.test(error.message) ? "Aguarde um pouco antes de pedir outro link." : error.message)}</div>`; return; }
     box.innerHTML = `<div class="note" style="background:var(--surface2);padding:8px 10px;border-radius:8px">Se o e-mail estiver cadastrado, o link chega em alguns minutos. Confira também a caixa de spam. Se não chegar, peça ao coordenador um "link de nova senha".</div>`;
