@@ -462,14 +462,7 @@ function jornadas(){
 }
 function conflitos(med, d, t, vIgnora){
   const out = [];
-  ondeEsta(med, d, t).forEach(o => { if (!(o.s === S.setor && o.v === vIgnora)) out.push(o.s === S.setor ? `já está neste mesmo turno (vaga ${o.v})` : `já está escalado no setor ${nomeSetor(o.s)} neste horário`); });
-  let h = horasTurno(t);
-  const ant = (dd,tt) => { const i = TURNOS.indexOf(tt); return i>0 ? [dd, TURNOS[i-1]] : [addDias(dd,-1), "N"]; };
-  const prox = (dd,tt) => { const i = TURNOS.indexOf(tt); return i<2 ? [dd, TURNOS[i+1]] : [addDias(dd,1), "M"]; };
-  const tem = (dd,tt) => ondeEsta(med, dd, tt).length > 0;
-  let [a,b] = ant(d,t), n = 0; while (tem(a,b) && n++ < 20) { h += horasTurno(b); [a,b] = ant(a,b); }
-  [a,b] = prox(d,t); n = 0; while (tem(a,b) && n++ < 20) { h += horasTurno(b); [a,b] = prox(a,b); }
-  if (h > 24) out.push(`ficaria ${h}h seguidas de plantão`);
+  ondeEsta(med, d, t).forEach(o => { if (!(o.s === S.setor && o.v === vIgnora)) if (o.s === S.setor) out.push(`já está neste mesmo turno (vaga ${o.v})`); });
   return out;
 }
 
@@ -729,9 +722,8 @@ function renderEscala(){
   const slot = (d,t,v) => {
     const e = efetivo(d,t,v);
     if (!e.medico) return `<button class="slot vago ${so?"dim":""}" data-s="${d}|${t}|${v}" aria-label="${fmtBR(d)} ${esc(turno(t).nome)}: vago">VAGO</button>`;
-    const outros = ondeEsta(e.medico, d, t).filter(o => o.s !== S.setor);
     const c = ["slot", e.ofertado ? "oferta":"", e.medico===S.eu ? "mine":"", so && e.medico!==S.eu ? "dim":""].join(" ");
-    const tip = esc(nome(e.medico)) + (e.fixo ? " — fixo, " + esc(regraTxt(d)) : "") + (e.ofertado ? " — oferecido para repasse" : "") + (outros.length ? " — também escalado em " + esc(outros.map(o => nomeSetor(o.s)).join(", ")) : "");
+    const tip = esc(nome(e.medico)) + (e.fixo ? " — fixo, " + esc(regraTxt(d)) : "") + (e.ofertado ? " — oferecido para repasse" : "");
     return `<button class="${c}" style="--h:${hue(e.medico)}" data-s="${d}|${t}|${v}" title="${tip}"><span class="nm">${esc(nomeCurto(e.medico))}</span><span class="ini">${esc(iniciais(e.medico))}</span>${e.ofertado?'<span class="of">⇄</span>':""}${e.fixo?'<span class="fx">↻</span>':""}</button>`;
   };
   $("vCal").setAttribute("aria-pressed", S.vista === "cal"); $("vLista").setAttribute("aria-pressed", S.vista !== "cal");
@@ -795,14 +787,14 @@ function renderVagas(){
 }
 
 function tabelaHoras(s){
-  const st = statsMes(s); const jor = jornadas();
+  const st = statsMes(s);
   const ids = Object.keys(st.horas).sort((a,b) => st.horas[b].total - st.horas[a].total);
   const tot = ids.reduce((a,i) => { const h = st.horas[i]; ["total","n","M","T","N","fds","fer"].forEach(x => a[x]+=h[x]); return a; }, {total:0,n:0,M:0,T:0,N:0,fds:0,fer:0});
   const tn = t => esc(turno(t,s).nome);
   const media = ids.length ? tot.total/ids.length : 0;
   return `<p class="sub">Soma automática pelas horas de cada turno. Média por médico: <b>${media.toFixed(1)}h</b>. Plantões vagos não entram na soma (${st.vag.length} vagos = ${st.vag.reduce((a,x)=>a+horasTurno(x.t,s),0)}h descobertas).</p>
     <div class="tblwrap"><table><thead><tr><th>Médico</th><th class="n">Plantões</th><th class="n">${tn("M")}</th><th class="n">${tn("T")}</th><th class="n">${tn("N")}</th><th class="n">Fim de semana</th><th class="n">Feriado</th><th class="n">Horas</th></tr></thead>
-    <tbody>${ids.map(i => { const h = st.horas[i]; return `<tr><td><span class="dot" style="--h:${hue(i)}"></span>${esc(nome(i))}${jor[i] ? ` <span class="warnline" title="Jornada contínua acima de 24h">⚠ ${jor[i].map(j=>j.horas+"h seguidas em "+fmtBR(j.d)).join(", ")}</span>`:""}</td><td class="n">${h.n}</td><td class="n">${h.M}</td><td class="n">${h.T}</td><td class="n">${h.N}</td><td class="n">${h.fds}</td><td class="n">${h.fer}</td><td class="n"><b>${h.total}h</b></td></tr>`; }).join("") || `<tr><td colspan="8" class="empty">Ninguém escalado neste mês ainda.</td></tr>`}</tbody>
+    <tbody>${ids.map(i => { const h = st.horas[i]; return `<tr><td><span class="dot" style="--h:${hue(i)}"></span>${esc(nome(i))}</td><td class="n">${h.n}</td><td class="n">${h.M}</td><td class="n">${h.T}</td><td class="n">${h.N}</td><td class="n">${h.fds}</td><td class="n">${h.fer}</td><td class="n"><b>${h.total}h</b></td></tr>`; }).join("") || `<tr><td colspan="8" class="empty">Ninguém escalado neste mês ainda.</td></tr>`}</tbody>
     <tfoot><tr><td>Total</td><td class="n">${tot.n}</td><td class="n">${tot.M}</td><td class="n">${tot.T}</td><td class="n">${tot.N}</td><td class="n">${tot.fds}</td><td class="n">${tot.fer}</td><td class="n">${tot.total}h</td></tr></tfoot></table></div>`;
 }
 function renderHoras(){
@@ -935,7 +927,6 @@ function abrir(d,t,v){
   let h = `<div><h3>${esc(c.nome)} · ${DOW[dowOf(d)]}, ${fmtBR(d)}</h3><div class="when">${esc(nomeSetor(S.setor))} · ${esc(c.inicio)}–${esc(c.fim)} · ${horasTurno(t)}h${vagas(null,t)>1?" · vaga "+v:""}${feriado(d)?" · "+esc(feriado(d)):""}</div></div>
     <div class="now">${e.medico ? `Escalado: <b>${esc(nome(e.medico))}</b>${e.ofertado?" · <b style='color:var(--oferta)'>oferecido para repasse</b>":""}` : `<b style="color:var(--vago)">Plantão vago</b>`}
     ${e.fixo ? `<div class="note">↻ Fixo: ${esc(regraTxt(d))}</div>`:""}</div>`;
-  if (e.medico) { const outros = ondeEsta(e.medico, d, t).filter(o => o.s !== S.setor); if (outros.length) h += `<div class="alertbox">${esc(nome(e.medico))} também está escalado em ${esc(outros.map(o => nomeSetor(o.s)).join(", "))} neste horário.</div>`; }
   // ações do plantonista: dependem só de o plantão ser dele (o banco confere de novo)
   const acts = [];
   if (!futuro) { if (!S.coord) acts.push(`<div class="note">Este plantão já passou. Somente a coordenação pode alterar.</div>`); }
