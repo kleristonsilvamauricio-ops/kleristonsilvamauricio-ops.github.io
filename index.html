@@ -640,7 +640,8 @@ function telaNovaSenha(msg){
     <form class="stack" id="fNovaSenha"><div id="nsErr"></div>
       <label>Nova senha (mínimo 6 caracteres)<input id="nsS1" type="password" required minlength="6" autocomplete="new-password"></label>
       <label>Confirme a nova senha<input id="nsS2" type="password" required minlength="6" autocomplete="new-password"></label>
-      <button class="btn primary">Salvar nova senha</button></form></div>`);
+      <button class="btn primary">Salvar nova senha</button></form>
+    ${S.recuperando ? "" : `<p style="margin:12px 0 0"><button class="linkbtn" data-a2="voltarConta">Voltar</button></p>`}</div>`);
 }
 function telaInicio(msg){
   const c = S.conta;
@@ -650,7 +651,7 @@ function telaInicio(msg){
       ${c.hospitais.length ? `<div class="list">${c.hospitais.map(h => `<div class="li"><div class="grow"><b>${esc(h.nome)}</b></div><button class="btn small primary" data-abrirh="${esc(h.token)}">Abrir escala</button></div>`).join("")}</div>`
         : `<p class="sub">${ehDev() ? "Nenhum hospital cadastrado ainda. Crie o primeiro abaixo." : "Você ainda não tem acesso a nenhum hospital. Fale com a coordenação."}</p>`}
       ${ehDev() ? `<form class="form" id="fHospNovo" style="margin-top:10px"><label>Nome do hospital<input id="hnNome" required maxlength="80" placeholder="Hospital São Lucas"></label><button class="btn primary">Criar hospital</button></form>` : ""}
-      <p style="margin:10px 0 0"><button class="linkbtn" data-a2="sair">Sair</button></p></div>`);
+      <p style="margin:10px 0 0"><button class="linkbtn" data-a2="trocarSenha">Trocar senha</button> · <button class="linkbtn" data-a2="sair">Sair</button></p></div>`);
 }
 // link "nova senha" gerado pelo desenvolvedor/coordenador (funciona sem e-mail)
 async function telaConvite(tk){
@@ -680,7 +681,7 @@ function render(){
   if (!hl.some(h => h.token === S.token)) hl.unshift({token:S.token, nome:S.hosp.nome});
   $("hospBox").innerHTML = hl.length > 1 ? `<span aria-hidden="true">🏥</span><select id="hospSel" aria-label="Hospital">${hl.map(h => `<option value="${esc(h.token)}" ${h.token===S.token?"selected":""}>${esc(h.nome)}</option>`).join("")}</select>`
     : `<span aria-hidden="true">🏥</span><span>${esc(S.hosp.nome)}</span>`;
-  $("acctBox").innerHTML = S.conta ? `<span>${esc(S.conta.medico_nome || S.conta.nome)} · ${esc(PERFIL_TXT[S.conta.perfil] || "")}</span><button class="linkbtn" data-a2="sair">Sair</button>` : "";
+  $("acctBox").innerHTML = S.conta ? `<span>${esc(S.conta.medico_nome || S.conta.nome)} · ${esc(PERFIL_TXT[S.conta.perfil] || "")}</span><button class="linkbtn" data-a2="trocarSenha">Trocar senha</button><button class="linkbtn" data-a2="sair">Sair</button>` : "";
   // setor
   const ss = $("setorSel"); const lista = S.coord ? S.setores : setoresAtivos();
   ss.innerHTML = lista.length ? lista.map(x => `<option value="${x.id}">${esc(x.nome)}${x.ativo ? "" : " (arquivado)"}</option>`).join("") : `<option value="">Nenhum setor cadastrado</option>`;
@@ -1187,6 +1188,8 @@ async function acaoConta(a){
   if (a === "refazer") return telaCadastro(true);
   if (a === "cadastro") return telaCadastro(false);
   if (a === "voltarLogin") return telaLogin();
+  if (a === "trocarSenha") { S.recuperando = false; return telaNovaSenha(); }
+  if (a === "voltarConta") return S.token ? location.reload() : telaConta();
   if (a === "esqueci") return telaEsqueci();
   if (a === "trocarUsuario") { esquecerLogin(); await sb.auth.signOut(); S.conta = null; return telaLogin(); }
 }
