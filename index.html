@@ -106,7 +106,6 @@ main{padding-block:14px 60px}
 .slot.oferta{background:var(--oferta-bg);color:var(--oferta);border:1px dashed var(--oferta)}
 .slot.mine{border:2px solid var(--ink)}
 .slot.dim{opacity:.28}
-.slot.alert{box-shadow:0 0 0 2px var(--vago)}
 .slot:hover{filter:brightness(.96)}
 
 /* calendário */
@@ -307,7 +306,6 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
       <span><i class="sw" style="background:var(--dia)"></i>Dia útil</span>
       <span><i class="sw" style="background:var(--vago-bg);border-color:var(--vago)"></i>Vago</span>
       <span><i class="sw" style="background:var(--oferta-bg);border-color:var(--oferta)"></i>Oferecido para repasse</span>
-      <span><i class="sw" style="box-shadow:0 0 0 2px var(--vago);border:0"></i>Alerta (24h+ seguidas ou dois setores)</span>
       <span>↻ repete todo mês</span>
       <span>Toque no seu plantão para repassar; no de um colega para pedir troca.</span>
     </div>
@@ -727,15 +725,12 @@ function renderEscala(){
   const minhasTrocas = S.trocas.filter(t => t.para_medico === S.eu || S.coord).length;
   const bT = $("bTrocas"); bT.textContent = minhasTrocas; bT.hidden = !minhasTrocas;
 
-  const jor = jornadas(); const alertSet = new Set();
-  Object.entries(jor).forEach(([m, l]) => l.forEach(j => j.slots.forEach(s => alertSet.add(s + "|" + m))));
   const so = $("soMeus").checked && S.eu;
   const slot = (d,t,v) => {
     const e = efetivo(d,t,v);
     if (!e.medico) return `<button class="slot vago ${so?"dim":""}" data-s="${d}|${t}|${v}" aria-label="${fmtBR(d)} ${esc(turno(t).nome)}: vago">VAGO</button>`;
     const outros = ondeEsta(e.medico, d, t).filter(o => o.s !== S.setor);
-    const alerta = alertSet.has(d+"|"+t+"|"+e.medico) || outros.length;
-    const c = ["slot", e.ofertado ? "oferta":"", e.medico===S.eu ? "mine":"", so && e.medico!==S.eu ? "dim":"", alerta ? "alert":""].join(" ");
+    const c = ["slot", e.ofertado ? "oferta":"", e.medico===S.eu ? "mine":"", so && e.medico!==S.eu ? "dim":""].join(" ");
     const tip = esc(nome(e.medico)) + (e.fixo ? " — fixo, " + esc(regraTxt(d)) : "") + (e.ofertado ? " — oferecido para repasse" : "") + (outros.length ? " — também escalado em " + esc(outros.map(o => nomeSetor(o.s)).join(", ")) : "");
     return `<button class="${c}" style="--h:${hue(e.medico)}" data-s="${d}|${t}|${v}" title="${tip}"><span class="nm">${esc(nomeCurto(e.medico))}</span><span class="ini">${esc(iniciais(e.medico))}</span>${e.ofertado?'<span class="of">⇄</span>':""}${e.fixo?'<span class="fx">↻</span>':""}</button>`;
   };
