@@ -839,7 +839,6 @@ function renderHist(){
 
 function renderCoord(){
   const cfg = S.setor ? cfgDe(S.setor) : MODELO;
-  const fixosAtivos = S.fixos.filter(f => f.setor_id === S.setor && (!f.fim || f.fim >= iso(S.ano,S.mes,1)));
   const nomesSet = m => (m.setores||[]).filter(id => S.set[id]).map(id => `<span class="chip">${esc(nomeSetor(id))}</span>`).join("") || `<span class="chip">sem setor</span>`;
   const temSetor = !!S.setor;
   const cads = (S.cadastros || []).filter(x => x.hospital_id === S.hosp.id);
@@ -858,9 +857,7 @@ function renderCoord(){
     <div class="list" style="margin-top:10px">${S.medicos.map(m => `<div class="li"><div class="grow"><span class="dot" style="--h:${hue(m.id)}"></span><b>${esc(m.nome)}</b> <span class="meta">${esc(descMed(m))}${m.telefone ? " · " + esc(m.telefone) : ""}${m.ativo?"":" · inativo"}</span><div class="chips">${nomesSet(m)}</div></div>
       <button class="btn small" data-ed="${m.id}">Editar</button><button class="btn small ${m.ativo?"danger":""}" data-at="${m.id}">${m.ativo?"Desativar":"Reativar"}</button><button class="btn small danger" data-delmed="${m.id}">Excluir</button></div>`).join("") || `<div class="empty">Cadastre o primeiro médico acima.</div>`}</div></div>
 
-  ${temSetor ? `<div class="card"><h2>Plantões fixos · ${esc(nomeSetor(S.setor))}</h2><p class="sub">Para criar: na escala, toque no plantão, escolha o médico e marque "Repetir todo mês". A regra segue a posição na semana (ex.: 1ª segunda-feira), não a data.</p>
-    <div class="list">${fixosAtivos.sort((a,b)=>a.dow-b.dow||a.nth-b.nth||TURNOS.indexOf(a.turno)-TURNOS.indexOf(b.turno)).map(f => `<div class="li"><div class="grow"><span class="dot" style="--h:${hue(f.medico_id)}"></span><b>${esc(nome(f.medico_id))}</b> · ${ORD[f.nth]} ${DOW[f.dow]} · ${esc(turno(f.turno).nome)}${vagas(null,f.turno)>1?" · vaga "+f.vaga:""}<div class="meta">desde ${fmtBR(f.inicio)}/${f.inicio.slice(0,4)}${f.fim?" até "+fmtBR(f.fim):""}</div></div><button class="btn small danger" data-rmfx="${f.id}">Encerrar a partir de ${MESES[S.mes]}</button></div>`).join("") || `<div class="empty">Nenhum plantão fixo ainda.</div>`}</div></div>
-
+  ${temSetor ? `
   <div class="card"><h2>Turnos e vagas · ${esc(nomeSetor(S.setor))}</h2><p class="sub">As horas de cada turno são usadas na soma de horas.</p>
     <form id="fCfg"><div class="form" style="margin-bottom:10px"><label>Nome do setor<input id="cSetor" value="${esc(nomeSetor(S.setor))}" required maxlength="80" ${ehDev() ? "" : 'readonly title="Só o desenvolvedor renomeia setores"'}></label><span class="vlbl">Plantonistas em cada turno:</span>${selVagas("cV", S.setor)}</div>
     <div class="shiftcfg">${TURNOS.map(t => `<fieldset class="form"><legend>${esc(turno(t).nome)}</legend><label>Início<input type="time" id="c${t}i" value="${esc(turno(t).inicio)}"></label><label>Fim<input type="time" id="c${t}f" value="${esc(turno(t).fim)}"></label><label>Horas<input type="number" id="c${t}h" min="1" max="24" step="0.5" value="${horasTurno(t)}" style="width:70px"></label></fieldset>`).join("")}</div>
