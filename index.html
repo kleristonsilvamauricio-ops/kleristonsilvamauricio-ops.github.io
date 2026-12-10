@@ -575,7 +575,7 @@ dialog::backdrop{background:rgba(6,14,44,.45);-webkit-backdrop-filter:blur(4px);
       <div class="viewtog" role="group" aria-label="Formato da escala"><button id="vCal" type="button">Calendário</button><button id="vLista" type="button">Lista</button></div>
       <label class="sw-tog"><input type="checkbox" id="soMeus"><i aria-hidden="true"></i> Destacar só meus plantões</label>
       <button class="btn small" id="copiarTxt">Enviar escala (WhatsApp)</button>
-      <button class="btn small" id="baixarCsv">Baixar planilha (CSV)</button>
+      <button class="btn small" id="baixarPag" hidden>Baixar escala pagamento</button>
       <button class="btn small" id="imprimir">Imprimir</button>
       <span class="status" id="status"><i></i><span>conectando…</span></span>
     </div>
@@ -942,7 +942,7 @@ function render(){
   mostrarApp();
   $("modoLbl").textContent = ehDev() ? "Desenvolvedor · escala médica" : S.coord ? "Coordenação · escala médica" : "Escala médica";
   $("mesLbl").textContent = `${MESES[S.mes]} ${S.ano}`;
-  $("tabCoord").hidden = !S.coord; $("tabMeus").hidden = !S.eu; $("tabDev").hidden = !ehDev();
+  $("baixarPag").hidden = !(S.setor && (S.coord || ehDev())); $("tabCoord").hidden = !S.coord; $("tabMeus").hidden = !S.eu; $("tabDev").hidden = !ehDev();
   if (!S.coord && S.tab === "coord") abrirAba("escala");
   if (!ehDev() && S.tab === "dev") abrirAba("escala");
   if (!S.eu && S.tab === "meus") abrirAba("escala");
@@ -1397,16 +1397,141 @@ async function enviarImagem(){
   } catch(e) { toast("Não consegui gerar a imagem. Copiei a escala em texto."); copiar(textoEscala(), "Escala copiada em texto. Cole no WhatsApp."); }
   finally { b.disabled = false; }
 }
-function csv(){
-  const q = x => `"${String(x).replace(/"/g,'""')}"`;
-  const head = ["Data","Dia","Feriado"]; TURNOS.forEach(t => { for (let v=1; v<=vagas(null,t); v++) head.push(`${turno(t).nome} ${v}`); });
-  const rows = [q(nomeSetor(S.setor)), head.map(q).join(";")];
-  diasMes().forEach(d => { const r = [fmtBR(d)+"/"+S.ano, DOW[dowOf(d)], feriado(d)||""]; TURNOS.forEach(t => { for (let v=1; v<=vagas(null,t); v++){ const e = efetivo(d,t,v); r.push(e.medico ? nome(e.medico) : "VAGO"); } }); rows.push(r.map(q).join(";")); });
-  rows.push(""); rows.push([q("Médico"),q("Plantões"),q("Horas")].join(";"));
-  const st = statsMes(); Object.entries(st.horas).forEach(([i,h]) => rows.push([q(nome(i)),h.n,h.total].join(";")));
-  const blob = new Blob(["﻿" + rows.join("\r\n")], {type:"text/csv;charset=utf-8"});
-  const nomeArq = nomeSetor(S.setor).normalize("NFD").replace(/[^\w]+/g,"-").toLowerCase();
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `escala-${nomeArq}-${S.ano}-${pad(S.mes+1)}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+/* ---------- escala para pagamento (Excel no modelo da direção) ---------- */
+// Monta a planilha da "Escala Mensal de Trabalho" exatamente no modelo enviado à direção:
+// usa o arquivo modelo-pagamento.xlsx (estilos, logotipos, larguras) e só reescreve a folha com os dados do mês.
+const PAG_COLS = (() => { const L = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"; const r = []; for (let i = 0; i < 37; i++) r.push(i < 26 ? L[i] : "A" + L[i-26]); return r; })(); // A..AK
+const PAG_DOW = ["DOM","SEG","TER","QUA","QUI","SEX","SÁB"];
+// código de cada dia, como na legenda do modelo (M, T, N, D = 12h diurno, P = 24h, T/N)
+function codPagamento(ts){
+  const M = ts.has("M"), T = ts.has("T"), N = ts.has("N");
+  if (M && T && N) return "P"; if (M && T) return "D"; if (T && N) return "T/N"; if (M && N) return "M/N";
+  return M ? "M" : T ? "T" : N ? "N" : "";
+}
+function xmlPagamento(I){
+  // I = {hospital, setor, mes, ano, dias:[{n,dow}], linhas:[{nome, crm, coord, cod:{dia:código}}], assinatura, cargo, matricula}
+  const sst = [], sIdx = {};
+  const xe = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const tx = s => `<t${/^\s|\s$/.test(s) ? ' xml:space="preserve"' : ""}>${xe(s)}</t>`;
+  const si = s => { const x = typeof s === "object" ? s.xml : tx(String(s)); if (!(x in sIdx)) { sIdx[x] = sst.length; sst.push(x); } return sIdx[x]; };
+  // nome de quem coordena: igual ao modelo, com "COORDENAÇÃO" em vermelho
+  const coordRico = n => ({ xml: `<r>${tx(n + " ")}</r><r><rPr><b/><sz val="10"/><color rgb="FFFF0000"/><rFont val="Arial"/><family val="2"/></rPr><t>COORDENAÇÃO</t></r>` });
+  let nRef = 0;
+  const cel = (ref, st, v) => {
+    if (v === undefined || v === null || v === "") return `<c r="${ref}" s="${st}"/>`;
+    if (typeof v === "number") return `<c r="${ref}" s="${st}"><v>${v}</v></c>`;
+    nRef++; return `<c r="${ref}" s="${st}" t="s"><v>${si(v)}</v></c>`;
+  };
+  const rows = [], merges = [];
+  const linha = (r, cells) => rows.push(`<row r="${r}" spans="1:37">${cells.join("")}</row>`);
+  const faixa = (r, de, ate, st) => PAG_COLS.slice(de, ate + 1).map(c => cel(c + r, st));
+  // linhas 1-3: logotipos (A1:G3) e títulos
+  const tit = [I.hospital, "Direção Técnica - Coordenações Médicas", "Escala Mensal de Trabalho - Plantões Médicos"];
+  for (let r = 1; r <= 3; r++) linha(r, [...faixa(r, 0, 6, 13), cel("H" + r, 14, tit[r-1]), ...faixa(r, 8, 36, 14)]);
+  merges.push("A1:G3", "H1:AK1", "H2:AK2", "H3:AK3");
+  // linha 4: setor, mês, ano
+  const r4 = []; const st4 = [15,16,16,16,16,17,17,17,17,17,17,17,17,17,17,18,15,16,16,16,16,17,17,17,17,17,17,17,17,18,15,16,16,17,17,17,18];
+  const v4 = {0:"SETOR / UNIDADE / ESPECIALIDADE:", 5:I.setor, 16:"MÊS:", 21:I.mes, 30:"ANO:", 33:I.ano};
+  st4.forEach((st, i) => r4.push(cel(PAG_COLS[i] + 4, st, v4[i]))); linha(4, r4);
+  merges.push("A4:E4", "F4:P4", "Q4:U4", "V4:AD4", "AE4:AG4", "AH4:AK4");
+  // linhas 5-7: cabeçalho da tabela com os dias do mês
+  linha(5, [cel("A5", 21, "NOME COMPLETO"), cel("B5", 22), cel("C5", 22), cel("D5", 22), cel("E5", 23), cel("F5", 30, "REGISTRO CONSELHO CRM PB"), cel("G5", 33, "DIAS DO MÊS"), ...faixa(5, 7, 35, 34), cel("AK5", 35)]);
+  const r6 = [cel("A6", 24), cel("B6", 25), cel("C6", 25), cel("D6", 25), cel("E6", 26), cel("F6", 31)];
+  const r7 = [cel("A7", 27), cel("B7", 28), cel("C7", 28), cel("D7", 28), cel("E7", 29), cel("F7", 32)];
+  for (let j = 0; j < 31; j++) {
+    const c = PAG_COLS[6 + j], d = I.dias[j];
+    if (!d) { r6.push(cel(c + 6, 2)); r7.push(cel(c + 7, 5)); continue; }
+    const fds = d.dow === 0 || d.dow === 6;
+    r6.push(cel(c + 6, fds ? 1 : 2, d.n)); r7.push(cel(c + 7, fds ? 3 : 4, PAG_DOW[d.dow]));
+  }
+  linha(6, r6); linha(7, r7); merges.push("A5:E7", "F5:F7", "G5:AK5");
+  // uma linha por médico (mesmos estilos das linhas do modelo)
+  const stNome = [[36,36,36,36,36],[36,36,36,36,36],[36,36,36,36,36],[37,38,38,38,39],[37,38,38,38,39],[37,38,38,38,39],[37,38,38,38,39],[40,41,41,41,42],[19,20,20,20,20]];
+  const stCrm = [6,6,6,8,8,8,8,9,9];
+  const N = I.linhas.length;
+  I.linhas.forEach((m, i) => {
+    const r = 8 + i, t = i === N - 1 && N > 1 ? 8 : Math.min(i, 7), crm = /^\d+$/.test(String(m.crm || "")) ? Number(m.crm) : (m.crm || "");
+    const cs = stNome[t].map((st, k) => cel(PAG_COLS[k] + r, st, k === 0 ? (m.coord ? coordRico(m.nome) : m.nome) : undefined));
+    cs.push(cel("F" + r, stCrm[t], crm));
+    for (let j = 0; j < 31; j++) { const d = I.dias[j]; cs.push(cel(PAG_COLS[6 + j] + r, j === 30 ? 12 : 7, d ? m.cod[d.n] : "")); }
+    linha(r, cs); merges.push(`A${r}:E${r}`);
+  });
+  // legenda e assinatura (logo abaixo dos médicos)
+  const L = 8 + N;
+  linha(L, [cel("A" + L, 43, "Legenda:"), ...faixa(L, 1, 35, 44), cel("AK" + L, 45)]); merges.push(`A${L}:AK${L}`);
+  const leg = [["LM","Licença Maternidade","FE","Férias","M","Plantão Manhã"],["LP","Licença Paternidade","FD","Feriado","T","Plantão Tarde"],
+    ["L","Licença Médica","V","Visita Enfermaria","D","Plantão 12h diurno"],["LO","Licença Odontológica","A","Ambulatório","N","Plantão 12h noturno"],["LC","Licença Capacitação","","","P","Plantão 24h"]];
+  const stAss = [[52,53,54],[55,56,57],[55,56,57],[58,59,60],[61,62,63]], txAss = [I.assinatura, "", "", I.cargo, I.matricula];
+  leg.forEach((g, i) => {
+    const r = L + 1 + i;
+    const cs = [cel("A" + r, 10, g[0]), cel("B" + r, 46, g[1]), cel("C" + r, 47), cel("D" + r, 11, g[2]), cel("E" + r, 48, g[3]), cel("F" + r, 48),
+      cel("G" + r, 49, g[4]), cel("H" + r, 50), cel("I" + r, 50), cel("J" + r, 51), cel("K" + r, 49, g[5]), ...faixa(r, 11, 16, 50), cel("R" + r, 51),
+      cel("S" + r, stAss[i][0], txAss[i]), ...faixa(r, 19, 35, stAss[i][1]), cel("AK" + r, stAss[i][2])];
+    linha(r, cs); merges.push(`B${r}:C${r}`, `E${r}:F${r}`, `G${r}:J${r}`, `K${r}:R${r}`);
+  });
+  merges.push(`S${L+1}:AK${L+3}`, `S${L+4}:AK${L+4}`, `S${L+5}:AK${L+5}`);
+  const ult = L + 5;
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><dimension ref="A1:AK${ult}"/><sheetViews><sheetView tabSelected="1" workbookViewId="0"><selection activeCell="A1" sqref="A1"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><sheetData>${rows.join("")}</sheetData><mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join("")}</mergeCells><pageMargins left="0.511811024" right="0.511811024" top="0.78740157499999996" bottom="0.78740157499999996" header="0.31496062000000002" footer="0.31496062000000002"/><drawing r:id="rId1"/></worksheet>`;
+  const shared = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${nRef}" uniqueCount="${sst.length}">${sst.map(x => `<si>${x}</si>`).join("")}</sst>`;
+  return { sheet, shared };
+}
+async function xlsxPagamento(I){
+  if (!window.JSZip) await new Promise((ok, erro) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"; s.onload = ok; s.onerror = () => erro(new Error("Não consegui carregar o gerador de Excel. Confira a internet.")); document.head.append(s); });
+  const resp = await fetch("modelo-pagamento.xlsx", {cache:"no-cache"}); if (!resp.ok) throw new Error("Modelo da planilha não encontrado.");
+  const zip = await JSZip.loadAsync(await resp.arrayBuffer()), x = xmlPagamento(I);
+  zip.file("xl/worksheets/sheet1.xml", x.sheet); zip.file("xl/sharedStrings.xml", x.shared);
+  return zip.generateAsync({type:"blob", mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", compression:"DEFLATE"});
+}
+// dados do cabeçalho/assinatura ficam guardados no próprio setor (dados.pagamento); o 1º uso no UCINCo do HRQ já vem como no modelo
+const PAG_PADRAO = { "1662294f-4482-44a8-8bc3-aa000b1e0bed": { hospital:"Hospital Regional de Queimadas", setor:"NEONATOLOGIA", coord:"8105",
+  assinatura:"Dra. Thayranne Gomes de Morais", cargo:"Coordenação Médica - NEONATOLOGIA", matricula:"940.186-5" } };
+function cfgPagamento(){
+  const x = S.set[S.setor] || {}, salvo = (x.dados && x.dados.pagamento) || PAG_PADRAO[S.setor] || {};
+  const setorTxt = salvo.setor || nomeSetor(S.setor).toUpperCase();
+  return { hospital: salvo.hospital || S.hosp.nome, setor: setorTxt, coord: salvo.coord || "",
+    assinatura: salvo.assinatura || "", cargo: salvo.cargo || "Coordenação Médica - " + setorTxt, matricula: salvo.matricula || "" };
+}
+// só plantões reais do mês (os que aparecem na escala); quem não tem ninguém (VAGO) fica em branco
+function dadosPagamento(c){
+  const dias = diasMes(), cods = {};
+  dias.forEach(d => { const ts = {}; TURNOS.forEach(t => { for (let v = 1; v <= vagas(null, t); v++) { const e = efetivo(d, t, v); if (e.medico) (ts[e.medico] = ts[e.medico] || new Set()).add(t); } });
+    Object.entries(ts).forEach(([id, s]) => { (cods[id] = cods[id] || {})[parse(d).getDate()] = codPagamento(s); }); });
+  const ids = equipe(S.setor).map(m => m.id); Object.keys(cods).forEach(id => { if (!ids.includes(id)) ids.push(id); });
+  const linhas = ids.filter(id => S.med[id]).map(id => { const m = S.med[id];
+    const ehCoord = !!c.coord && String(m.crm || "") === String(c.coord);
+    // quem coordena aparece com o nome da assinatura (sem "Dr./Dra."), como no modelo
+    const nm = ehCoord && c.assinatura ? c.assinatura.replace(/^dr\(?a?\)?\.?\s+/i, "").trim() || m.nome : m.nome;
+    return { nome: nm, crm: m.crm || "", coord: ehCoord, cod: cods[id] || {} }; });
+  return { hospital: c.hospital, setor: c.setor, mes: MESES[S.mes].toUpperCase(), ano: S.ano,
+    dias: dias.map(d => ({ n: parse(d).getDate(), dow: dowOf(d) })), linhas,
+    assinatura: c.assinatura, cargo: c.cargo, matricula: c.matricula ? "Matrícula: " + c.matricula : "",
+    plantoes: Object.values(cods).reduce((a, o) => a + Object.keys(o).length, 0) };
+}
+function abrirPagamento(){
+  if (!S.setor || !(S.coord || ehDev())) return;
+  const c = cfgPagamento(), eq = equipe(S.setor).filter(m => m.crm);
+  $("sheet").innerHTML = `<h3>Escala para pagamento · ${esc(MESES[S.mes])} ${S.ano}</h3>
+    <p class="sub" style="margin:0 0 10px">Gera o Excel no modelo da direção, só com os plantões que estão na escala deste mês. Confira os dados do cabeçalho e da assinatura (ficam salvos para os próximos meses).</p>
+    <form class="form" id="fPag" style="flex-direction:column;align-items:stretch">
+      <label>Hospital (título)<input id="pgHosp" value="${esc(c.hospital)}" required maxlength="80"></label>
+      <label>Setor / unidade / especialidade<input id="pgSetor" value="${esc(c.setor)}" required maxlength="60"></label>
+      <label>Quem é da coordenação na lista<select id="pgCoord"><option value="">ninguém</option>${eq.map(m => `<option value="${esc(m.crm)}" ${String(m.crm) === String(c.coord) ? "selected" : ""}>${esc(m.nome)}</option>`).join("")}</select></label>
+      <label>Assinatura (nome)<input id="pgAss" value="${esc(c.assinatura)}" maxlength="80" placeholder="Dra. Nome da Coordenadora"></label>
+      <label>Cargo<input id="pgCargo" value="${esc(c.cargo)}" maxlength="80"></label>
+      <label>Matrícula<input id="pgMat" value="${esc(c.matricula)}" maxlength="30"></label>
+      <button class="btn primary" id="pgOk">Baixar escala pagamento (Excel)</button></form>`;
+  if (!$("dlg").open) $("dlg").showModal();
+  $("fPag").onsubmit = async ev => { ev.preventDefault(); const b = $("pgOk"); b.disabled = true;
+    try {
+      const n = { hospital:$("pgHosp").value.trim(), setor:$("pgSetor").value.trim(), coord:$("pgCoord").value, assinatura:$("pgAss").value.trim(), cargo:$("pgCargo").value.trim(), matricula:$("pgMat").value.trim() };
+      const x = S.set[S.setor], antes = JSON.stringify((x.dados && x.dados.pagamento) || {});
+      if (JSON.stringify(n) !== antes) { const { error } = await sb.rpc("escala_salvar_setor", {p_hospital:S.hosp.id, p_id:x.id, p_nome:x.nome, p_dados:{...x.dados, pagamento:n}, p_ativo:x.ativo, p_por:por()}); if (!error) x.dados = {...x.dados, pagamento:n}; }
+      const I = dadosPagamento(n), blob = await xlsxPagamento(I);
+      const nomeArq = `escala-pagamento-${semAcento(n.setor).replace(/[^\w]+/g, "-").toLowerCase()}-${MESES[S.mes]}-${S.ano}.xlsx`;
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nomeArq; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      $("dlg").close(); toast(`Planilha baixada: ${I.linhas.length} médicos, ${I.plantoes} dias com plantão.`);
+    } catch(e) { toast(e.message || "Não consegui gerar a planilha."); }
+    finally { b.disabled = false; } };
 }
 async function copiar(txt, ok){ try { await navigator.clipboard.writeText(txt); toast(ok); } catch(e) { const ta = document.createElement("textarea"); ta.value = txt; document.body.append(ta); ta.select(); try { document.execCommand("copy"); toast(ok); } catch(_) { toast("Não consegui copiar. Selecione e copie manualmente."); } ta.remove(); } }
 
@@ -1465,7 +1590,7 @@ $("soMeus").onchange = renderEscala;
 $("vCal").onclick = () => { pulso(); S.vista = "cal"; store.set("escala_vista","cal"); renderEscala(); };
 $("vLista").onclick = () => { pulso(); S.vista = "lista"; store.set("escala_vista","lista"); renderEscala(); };
 $("copiarTxt").onclick = () => S.setor && enviarImagem();
-$("baixarCsv").onclick = () => S.setor && csv();
+$("baixarPag").onclick = () => abrirPagamento();
 $("imprimir").onclick = () => window.print();
 $("dlgX").onclick = () => $("dlg").close();
 $("dlg").addEventListener("click", e => { if (e.target === $("dlg")) $("dlg").close(); });
