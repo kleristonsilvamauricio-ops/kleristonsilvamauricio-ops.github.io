@@ -570,6 +570,8 @@ dialog.dlg-video{max-width:min(440px,calc(100vw - 24px))}
   .ap-tx b{font-size:12.5px}
 }
 @media print{ .aprenda{display:none!important} }
+/* só meus plantões: esconde os dos colegas */
+.slot.dim{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -1053,11 +1055,11 @@ function renderEscala(){
   const minhasTrocas = S.trocas.filter(t => t.para_medico === S.eu || S.coord).length;
   const bT = $("bTrocas"); bT.textContent = minhasTrocas; bT.hidden = !minhasTrocas;
 
-  const so = $("soMeus").checked && S.eu;
+  const euF = meuMedico(), so = $("soMeus").checked && euF;
   const slot = (d,t,v) => {
     const e = efetivo(d,t,v);
     if (!e.medico) return `<button class="slot vago ${so?"dim":""}" data-s="${d}|${t}|${v}" aria-label="${fmtBR(d)} ${esc(turno(t).nome)}: vago">VAGO</button>`;
-    const c = ["slot", e.ofertado ? "oferta":"", e.medico===S.eu ? "mine":"", so && e.medico!==S.eu ? "dim":""].join(" ");
+    const c = ["slot", e.ofertado ? "oferta":"", e.medico===euF ? "mine":"", so && e.medico!==euF ? "dim":""].join(" ");
     const tip = esc(nome(e.medico)) + (e.fixo ? " — fixo, " + esc(regraTxt(d)) : "") + (e.ofertado ? " — oferecido para repasse" : "");
     return `<button class="${c}" style="--h:${hue(e.medico)}" data-s="${d}|${t}|${v}" title="${tip}"><span class="nm">${esc(nomeCurto(e.medico))}</span><span class="ini">${esc(iniciais(e.medico))}</span>${e.ofertado?'<span class="of">⇄</span>':""}${e.fixo?'<span class="fx">↻</span>':""}</button>`;
   };
@@ -1193,8 +1195,7 @@ function renderCoord(){
     <div class="list" style="margin-top:10px">${S.medicos.map(m => `<div class="li"><div class="grow"><span class="dot" style="--h:${hue(m.id)}"></span><b>${esc(m.nome)}</b> <span class="meta">${esc(descMed(m))}${m.telefone ? " · " + esc(m.telefone) : ""}${m.ativo?"":" · inativo"}</span><div class="chips">${nomesSet(m)}</div></div>
       <button class="btn small" data-ed="${m.id}">Editar</button><button class="btn small ${m.ativo?"danger":""}" data-at="${m.id}">${m.ativo?"Desativar":"Reativar"}</button><button class="btn small danger" data-delmed="${m.id}">Excluir</button></div>`).join("") || `<div class="empty">Cadastre o primeiro médico acima.</div>`}</div></div>
 
-  ${temSetor ? `<div class="card"><h2>Plantões fixos · ${esc(nomeSetor(S.setor))}</h2><p class="sub">Para criar: na escala, toque no plantão, escolha o médico e marque "Repetir todo mês". A regra segue a posição na semana (ex.: 1ª segunda-feira), não a data.</p>
-    <div class="list">${fixosAtivos.sort((a,b)=>a.dow-b.dow||a.nth-b.nth||TURNOS.indexOf(a.turno)-TURNOS.indexOf(b.turno)).map(f => `<div class="li"><div class="grow"><span class="dot" style="--h:${hue(f.medico_id)}"></span><b>${esc(nome(f.medico_id))}</b> · ${ORD[f.nth]} ${DOW[f.dow]} · ${esc(turno(f.turno).nome)}${vagas(null,f.turno)>1?" · vaga "+f.vaga:""}<div class="meta">desde ${fmtBR(f.inicio)}/${f.inicio.slice(0,4)}${f.fim?" até "+fmtBR(f.fim):""}</div></div><button class="btn small danger" data-rmfx="${f.id}">Encerrar a partir de ${MESES[S.mes]}</button></div>`).join("") || `<div class="empty">Nenhum plantão fixo ainda.</div>`}</div></div>
+  ${temSetor ? `
 
   <div class="card"><h2>Turnos e vagas · ${esc(nomeSetor(S.setor))}</h2><p class="sub">As horas de cada turno são usadas na soma de horas.</p>
     <form id="fCfg"><div class="form" style="margin-bottom:10px"><label>Nome do setor<input id="cSetor" value="${esc(nomeSetor(S.setor))}" required maxlength="80" ${ehDev() ? "" : 'readonly title="Só o desenvolvedor renomeia setores"'}></label><span class="vlbl">Plantonistas em cada turno:</span>${selVagas("cV", S.setor)}</div>
@@ -1361,10 +1362,12 @@ async function proporTroca(meu, dele){
 
 /* ---------- exportar ---------- */
 function textoEscala(){
-  let s = `*${nomeSetor(S.setor)} — ${MESES[S.mes]} ${S.ano}*\n`;
+  const eu = soMeus();
+  let s = `*${nomeSetor(S.setor)} — ${MESES[S.mes]} ${S.ano}*${eu ? `\n*Plantões de ${nome(eu)}*` : ""}\n`;
   diasMes().forEach(d => {
-    const fer = feriado(d); s += `\n*${DOWC[dowOf(d)]} ${fmtBR(d)}*${fer?" ("+fer+")":""}\n`;
-    TURNOS.forEach(t => { const ns = []; for (let v=1; v<=vagas(null,t); v++){ const e = efetivo(d,t,v); ns.push(e.medico ? nome(e.medico) : "VAGO"); } s += `${turno(t).nome}: ${ns.join(" / ")}\n`; });
+    const fer = feriado(d); let dia = "";
+    TURNOS.forEach(t => { const ns = []; for (let v=1; v<=vagas(null,t); v++){ const e = efetivo(d,t,v); if (eu && e.medico !== eu) continue; ns.push(e.medico ? nome(e.medico) : "VAGO"); } if (ns.length) dia += `${turno(t).nome}: ${ns.join(" / ")}\n`; });
+    if (dia || !eu) s += `\n*${DOWC[dowOf(d)]} ${fmtBR(d)}*${fer?" ("+fer+")":""}\n` + dia;
   });
   return s + `\nVagas e trocas: ${linkSetor(S.setor)}`;
 }
@@ -1385,7 +1388,8 @@ async function imagemEscala(){
   const fit = (s, w) => { if (x.measureText(s).width <= w) return s; while (s.length > 1 && x.measureText(s + "…").width > w) s = s.slice(0,-1); return s + "…"; };
   x.fillStyle = C.bg; x.fillRect(0,0,W,H);
   // cabeçalho
-  x.fillStyle = C.muted; x.font = `500 12px ${SANS}`; x.fillText("ESCALA MÉDICA", P, 26);
+  const eu = soMeus();
+  x.fillStyle = C.muted; x.font = `500 12px ${SANS}`; x.fillText(eu ? "ESCALA MÉDICA · PLANTÕES DE " + nome(eu).toUpperCase() : "ESCALA MÉDICA", P, 26);
   x.fillStyle = C.ink; x.font = `700 24px ${SANS}`; x.fillText(fit(nomeSetor(S.setor), W*0.6), P, 52);
   x.textAlign = "right"; x.font = `700 20px ${SANS}`; const mes = MESES[S.mes]; x.fillText(mes[0].toUpperCase() + mes.slice(1) + " " + S.ano, W-P, 52); x.textAlign = "left";
   x.fillStyle = C.line; x.fillRect(0, TOP-8, W, 1);
@@ -1407,6 +1411,7 @@ async function imagemEscala(){
       x.fillStyle = C[t]; x.font = `700 11px ${SANS}`; x.textAlign = "center"; x.fillText(t, X+13, TY + TP + SH/2 + 1); x.textAlign = "left";
       for (let v=1; v<=NV[t]; v++) {
         const e = efetivo(d,t,v), SX = X+25, SY = TY + TP + (v-1)*(SH+SG), SW = CW-31;
+        if (eu && e.medico !== eu) continue;
         let bg, fg, bd, txt;
         if (!e.medico) { bg = C.vagoBg; fg = C.vago; bd = C.vago; txt = "VAGO"; }
         else if (e.ofertado) { bg = C.ofBg; fg = C.of; bd = C.of; txt = nomeCurto(e.medico) + " ⇄"; }
@@ -1430,7 +1435,7 @@ async function enviarImagem(){
   const b = $("copiarTxt"); b.disabled = true;
   try {
     const blob = await imagemEscala(); if (!blob) throw new Error("sem imagem");
-    const nomeArq = `escala-${nomeSetor(S.setor).normalize("NFD").replace(/[^\w]+/g,"-").toLowerCase()}-${S.ano}-${pad(S.mes+1)}.png`;
+    const nomeArq = `escala-${soMeus() ? semAcento(nome(soMeus())).toLowerCase().replace(/[^a-z0-9]+/g,"-") + "-" : ""}${nomeSetor(S.setor).normalize("NFD").replace(/[^\w]+/g,"-").toLowerCase()}-${S.ano}-${pad(S.mes+1)}.png`;
     const file = new File([blob], nomeArq, {type:"image/png"});
     const toque = matchMedia("(pointer:coarse)").matches;
     // celular: abre o "Compartilhar" (escolha o WhatsApp)
@@ -1584,6 +1589,16 @@ function abrirPagamento(){
 }
 async function copiar(txt, ok){ try { await navigator.clipboard.writeText(txt); toast(ok); } catch(e) { const ta = document.createElement("textarea"); ta.value = txt; document.body.append(ta); ta.select(); try { document.execCommand("copy"); toast(ok); } catch(_) { toast("Não consegui copiar. Selecione e copie manualmente."); } ta.remove(); } }
 
+/* "só meus plantões": médico do usuário logado (pelo vínculo da conta; se não houver, pelo nome da conta) */
+function meuMedico(){
+  if (S.eu) return S.eu;
+  if (!S.conta) return "";
+  const pal = x => semAcento(String(x || "")).toLowerCase().split(/[^a-z0-9]+/).filter(w => w && !/^dra?$/.test(w));
+  const alvo = pal(S.conta.medico_nome || S.conta.nome); if (!alvo.length) return "";
+  const ok = S.medicos.filter(m => { const w = pal(m.nome); return alvo.every(a => w.includes(a)); });
+  return ok.length === 1 ? ok[0].id : "";
+}
+const soMeus = () => $("soMeus").checked ? meuMedico() : "";
 /* ---------- visual: saudação, animações ---------- */
 const IC_HOSP = `<svg class="hi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V8l8-5 8 5v13"/><path d="M10 21v-5h4v5M12 8v5M9.5 10.5h5"/></svg>`;
 const svgI = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -1643,7 +1658,11 @@ function abrirAba(tab){
 $("setorSel").onchange = e => { pulso(); if (e.target.value) irSetor(e.target.value); };
 $("prev").onclick = () => { pulso(); if (--S.mes < 0) { S.mes = 11; S.ano--; } carregar(); };
 $("next").onclick = () => { pulso(); if (++S.mes > 11) { S.mes = 0; S.ano++; } carregar(); };
-$("soMeus").onchange = renderEscala;
+$("soMeus").onchange = () => {
+  if ($("soMeus").checked && !meuMedico()) { $("soMeus").checked = false; toast("Sua conta ainda não está ligada a um médico desta escala. Peça à coordenação para ligar."); return; }
+  pulso(); renderEscala();
+  toast($("soMeus").checked ? "Mostrando só os seus plantões. O botão do WhatsApp envia só os seus." : "Mostrando todos os plantões.");
+};
 $("vCal").onclick = () => { pulso(); S.vista = "cal"; store.set("escala_vista","cal"); renderEscala(); };
 $("vLista").onclick = () => { pulso(); S.vista = "lista"; store.set("escala_vista","lista"); renderEscala(); };
 $("copiarTxt").onclick = () => S.setor && enviarImagem();
