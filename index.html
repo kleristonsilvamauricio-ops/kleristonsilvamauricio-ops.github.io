@@ -573,6 +573,20 @@ dialog.dlg-video{max-width:min(440px,calc(100vw - 24px))}
 /* só meus plantões: esconde os dos colegas */
 .slot.dim{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* registro de mudanças */
+.hk .kpi{min-height:0}
+.hk .kpi>b{font-size:30px}
+.hfil{margin:4px 0 6px}
+.hdia{font-size:12px;font-weight:700;color:var(--muted);padding:14px 0 4px;border-top:1px solid var(--line)}
+.hlist>.hdia:first-child{border-top:0;padding-top:4px}
+.hl{border-top:0;align-items:flex-start}
+.hdet{font-size:13px;color:var(--ink);margin-top:2px}
+.htag{flex:0 0 auto;font-size:11px;font-weight:700;padding:3px 9px;border-radius:9px;margin-top:2px;background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+.ht-troca .htag{background:color-mix(in srgb,#7a5cc8 14%,transparent);color:#6b4fc0}
+.ht-repasse .htag{background:color-mix(in srgb,var(--oferta) 16%,transparent);color:var(--oferta)}
+.ht-vaga .htag{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.ht-pedido .htag,.ht-outro .htag{background:var(--surface2);color:var(--muted)}
+@media (max-width:640px){.hl .grow{flex-basis:auto}}
 </style>
 </head>
 <body>
@@ -589,7 +603,7 @@ dialog.dlg-video{max-width:min(440px,calc(100vw - 24px))}
       <button role="tab" data-tab="vagas"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16h.01"/></svg><span class="tl">Vagas abertas</span> <span class="badge" id="bVagas" hidden></span></button>
       <button role="tab" data-tab="horas"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span class="tl">Horas</span></button>
       <button role="tab" data-tab="trocas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg><span class="tl">Trocas</span> <span class="badge" id="bTrocas" hidden></span></button>
-      <button role="tab" data-tab="historico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5M12 8v4l3 2"/></svg><span class="tl">Histórico</span></button>
+      <button role="tab" data-tab="historico" id="tabHist" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5M12 8v4l3 2"/></svg><span class="tl">Registro de trocas</span></button>
       <button role="tab" data-tab="coord" id="tabCoord" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span class="tl">Coordenação</span> <span class="badge" id="bCad" hidden></span></button>
       <button role="tab" data-tab="dev" id="tabDev" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/></svg><span class="tl">Desenvolvedor</span></button>
     </nav>
@@ -994,8 +1008,8 @@ function render(){
   mostrarApp();
   $("modoLbl").textContent = ehDev() ? "Desenvolvedor · escala médica" : S.coord ? "Coordenação · escala médica" : "Escala médica";
   $("mesLbl").textContent = `${MESES[S.mes]} ${S.ano}`;
-  $("baixarPag").hidden = !(S.setor && (S.coord || ehDev())); $("tabCoord").hidden = !S.coord; $("tabMeus").hidden = !S.eu; $("tabDev").hidden = !ehDev();
-  if (!S.coord && S.tab === "coord") abrirAba("escala");
+  $("baixarPag").hidden = !(S.setor && (S.coord || ehDev())); $("tabCoord").hidden = !S.coord; $("tabHist").hidden = !S.coord; $("tabMeus").hidden = !S.eu; $("tabDev").hidden = !ehDev();
+  if (!S.coord && (S.tab === "coord" || S.tab === "historico")) abrirAba("escala");
   if (!ehDev() && S.tab === "dev") abrirAba("escala");
   if (!S.eu && S.tab === "meus") abrirAba("escala");
   if (!S._animou) { S._animou = true; pulso(); }
@@ -1164,14 +1178,81 @@ function renderTrocas(){
     <div class="card"><h2>Como trocar</h2><p class="sub">Na escala, toque no plantão do colega que você quer, escolha qual plantão seu dá em troca, e ele recebe o pedido aqui. Se só quer passar o plantão adiante, toque no seu plantão e escolha "Repassar plantão": quem assumir primeiro fica com ele.</p></div>`;
 }
 
+/* ---------- registro de mudanças na escala (só coordenação e desenvolvedor) ---------- */
+const HT = { "troca aceita":"troca", "assumiu repasse":"repasse", "assumiu vaga":"vaga",
+  "ofereceu para repasse":"pedido", "cancelou repasse":"pedido", "pediu troca":"pedido", "troca recusada":"pedido", "troca cancelada":"pedido", "troca cancelada automaticamente":"pedido",
+  "definiu plantão fixo":"coord", "encerrou plantão fixo":"coord" };
+const HT_NOME = {troca:"Troca", repasse:"Repasse assumido", vaga:"Vaga assumida", coord:"Coordenação alterou", pedido:"Pedido ou oferta", outro:"Cadastro ou ajuste"};
+const tipoLog = l => HT[l.acao] || (l.data ? "coord" : "outro");
+S.hist = {chave:"", rows:[], antigo:false}; S.hf = {modo:"plantao", med:"", tipo:"escala"};
+async function carregarHist(){
+  if (!S.coord) return;
+  const ini = iso(S.ano,S.mes,1), fim = iso(S.ano,S.mes,diasNoMes(S.ano,S.mes));
+  const chave = [S.setor, ini, (S.log[0]||{}).id || 0].join("|");
+  if (S.hist.chave === chave) return;
+  S.hist.chave = chave;
+  const { data, error } = await sb.rpc("escala_historico", {p_setor:S.setor, p_ini:ini, p_fim:fim});
+  if (S.hist.chave !== chave) return;
+  if (error) { S.hist.rows = S.log.filter(l => l.setor_id === S.setor); S.hist.antigo = /could not find|schema cache/i.test(error.message || ""); }
+  else { S.hist.rows = data || []; S.hist.antigo = false; }
+  renderHist();
+}
+function linhasHist(){
+  const f = S.hf, ini = iso(S.ano,S.mes,1), fim = iso(S.ano,S.mes,diasNoMes(S.ano,S.mes));
+  const dEm = l => { const d = new Date(l.em); return iso(d.getFullYear(), d.getMonth(), d.getDate()); };
+  let rows = S.hist.rows.filter(l => (!l.setor_id || l.setor_id === S.setor) && (f.modo === "feito" || !l.data ? (dEm(l) >= ini && dEm(l) <= fim) : (l.data >= ini && l.data <= fim)));
+  // uma troca aceita grava duas linhas (uma por plantão): junta numa só
+  const itens = [], par = {};
+  rows.forEach(l => { const t = tipoLog(l);
+    if (t === "troca") { const kk = l.em + "|" + l.setor_id; if (par[kk] && !par[kk].b) { par[kk].b = l; return; } itens.push(par[kk] = {t, a:l, em:l.em, por:l.por}); return; }
+    itens.push({t, a:l, em:l.em, por:l.por}); });
+  const envolve = (it, m) => [it.a, it.b].some(l => l && (l.antes === m || l.depois === m));
+  const base = itens.filter(it => !f.med || envolve(it, f.med));
+  return {base, lst: base.filter(it => f.tipo === "tudo" || !["pedido","outro"].includes(it.t))};
+}
+function textoHist(it){
+  const n = id => id ? nome(id) : "vago", l = it.a, sl = x => x.data ? slotTxt(x.data, x.turno, x.vaga, x.setor_id || S.setor) : "";
+  if (it.t === "troca") { const b = it.b;
+    return {tit:`${n(l.antes)} ⇄ ${n(l.depois)}`, det: b ? `${n(l.antes)} passou ${sl(l)} · ${n(b.antes)} passou ${sl(b)}` : `${n(l.antes)} passou ${sl(l)} para ${n(l.depois)}`}; }
+  if (it.t === "repasse") return {tit:`${n(l.depois)} assumiu o plantão de ${n(l.antes)}`, det:sl(l)};
+  if (it.t === "vaga") return {tit:`${n(l.depois)} assumiu plantão vago`, det:sl(l)};
+  if (it.t === "coord" && l.data) return {tit: !l.depois ? `${n(l.antes)} saiu do plantão (ficou vago)` : !l.antes ? `${n(l.depois)} colocado(a) em plantão vago` : `${n(l.antes)} → ${n(l.depois)}`, det:sl(l)};
+  if (l.acao === "pediu troca") return {tit:`${n(l.antes)} pediu troca com ${n(l.depois)}`, det:[sl(l), l.detalhe].filter(Boolean).join(" · ")};
+  if (/repasse$/.test(l.acao)) return {tit:`${n(l.antes)} ${l.acao}`, det:sl(l)};
+  if (/^troca /.test(l.acao)) return {tit:`${l.acao[0].toUpperCase() + l.acao.slice(1)}${l.antes ? `: ${n(l.antes)} ⇄ ${n(l.depois)}` : ""}`, det:[sl(l), l.detalhe].filter(Boolean).join(" · ")};
+  return {tit:`${l.acao}${l.depois && S.med[l.depois] && /fixo/.test(l.acao) ? ": " + nome(l.depois) : ""}`, det:[l.turno ? turno(l.turno).nome : "", l.detalhe].filter(Boolean).join(" · ")};
+}
+const quando = em => { const d = new Date(em); return d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit"}); };
 function renderHist(){
-  const nm = id => id ? esc(nome(id)) : "vago";
-  const so = $("histSo")?.checked ?? true;
-  const lst = S.log.filter(l => !so || !l.setor_id || l.setor_id === S.setor);
-  $("p-historico").innerHTML = `<div class="card"><h2>Histórico de alterações</h2><p class="sub">Tudo que muda na escala fica registrado aqui, com data, hora e quem fez.</p>
-    <label style="display:flex;gap:6px;align-items:center;font-size:13px;margin-bottom:6px"><input type="checkbox" id="histSo" ${so?"checked":""}> Só ${esc(nomeSetor(S.setor))}</label>
-    <div class="list">${lst.map(l => { const dt = new Date(l.em); return `<div class="li"><div class="grow"><b>${esc(l.por||"—")}</b> ${esc(l.acao)}${l.data ? ` · ${esc(slotTxt(l.data,l.turno,l.vaga,l.setor_id||S.setor))}`:""}${l.data && (l.antes||l.depois) ? ` · ${nm(l.antes)} → ${nm(l.depois)}`:""}${l.detalhe?` · ${esc(l.detalhe)}`:""}
-      <div class="meta">${l.setor_id ? `<span class="chip">${esc(nomeSetor(l.setor_id))}</span> `:""}${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</div></div></div>`; }).join("") || `<div class="empty">Sem alterações ainda.</div>`}</div></div>`;
+  if (!S.coord) { $("p-historico").innerHTML = ""; return; }
+  const f = S.hf, {base, lst} = linhasHist(), mes = `${MESES[S.mes]} ${S.ano}`;
+  const cnt = t => base.filter(it => it.t === t).length;
+  const kpi = (t, ic, sub) => `<div class="kpi"><span class="ki">${ic}</span><span class="kt"><span class="kl">${{troca:"Trocas", repasse:"Repasses assumidos", vaga:"Vagas assumidas", coord:"Alterações manuais"}[t]}</span><small>${sub}</small></span><b>${cnt(t)}</b></div>`;
+  let dia = "";
+  const linhas = lst.map(it => { const x = textoHist(it), d = new Date(it.em).toLocaleDateString("pt-BR", {weekday:"long", day:"2-digit", month:"2-digit", year:"numeric"});
+    const cab = d !== dia ? `<div class="hdia">${esc(d[0].toUpperCase() + d.slice(1))}</div>` : ""; dia = d;
+    return cab + `<div class="li hl ht-${it.t}"><span class="htag">${esc(HT_NOME[it.t])}</span><div class="grow"><b>${esc(x.tit)}</b>${x.det ? `<div class="hdet">${esc(x.det)}</div>` : ""}
+      <div class="meta">Feito por ${esc(it.por || "—")} · ${esc(quando(it.em))}</div></div></div>`; }).join("");
+  $("p-historico").innerHTML = `<div class="card"><h2>Registro de mudanças · ${esc(nomeSetor(S.setor))} · ${mes}</h2>
+    <p class="sub">Toda troca, repasse, vaga assumida e alteração feita pela coordenação fica registrada aqui, com quem fez, quando, o plantão e de quem para quem. Só a coordenação e o desenvolvedor veem esta lista. Use as setas do mês lá em cima para ver outros meses.</p>
+    ${S.hist.antigo ? `<p class="sub" style="color:var(--oferta)">Mostrando só as últimas alterações. A lista completa aparece depois que o banco for atualizado.</p>` : ""}
+    <div class="summary kpis hk">${kpi("troca", IC.troca, "trocas aceitas")}${kpi("repasse", IC.ok, "plantões repassados")}${kpi("vaga", IC.vago, "vagas preenchidas")}${kpi("coord", IC.hora, "feitas pela coordenação")}</div>
+    <div class="form hfil">
+      <label>Mostrar<select id="hfModo"><option value="plantao" ${f.modo==="plantao"?"selected":""}>Plantões de ${MESES[S.mes]}</option><option value="feito" ${f.modo==="feito"?"selected":""}>Mudanças feitas em ${MESES[S.mes]}</option></select></label>
+      <label>Médico<select id="hfMed"><option value="">Todos</option>${equipe().map(m => `<option value="${m.id}" ${f.med===m.id?"selected":""}>${esc(m.nome)}</option>`).join("")}</select></label>
+      <label>Tipo<select id="hfTipo"><option value="escala" ${f.tipo==="escala"?"selected":""}>Só mudanças na escala</option><option value="tudo" ${f.tipo==="tudo"?"selected":""}>Tudo (inclui pedidos e ofertas)</option></select></label>
+      <button class="btn small" id="hfBaixar" ${lst.length ? "" : "disabled"}>Baixar planilha</button>
+    </div>
+    <div class="list hlist">${linhas || `<div class="empty">Nenhuma mudança ${f.modo==="feito" ? "feita" : "nos plantões de"} ${f.modo==="feito" ? "em " : ""}${MESES[S.mes]}${f.med ? " para este médico" : ""}.</div>`}</div></div>`;
+  carregarHist();
+}
+function baixarHist(){
+  const {lst} = linhasHist(), q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lin = [["Quando","Tipo","Data do plantão","Turno","Vaga","Saiu","Entrou","Feito por","Detalhe"]];
+  lst.forEach(it => [it.a, it.b].filter(Boolean).forEach(l => lin.push([quando(l.em), HT_NOME[it.t], l.data ? fmtBR(l.data) + "/" + l.data.slice(0,4) : "", l.turno ? turno(l.turno).nome : "", l.vaga || "",
+    l.antes ? nome(l.antes) : (l.data ? "vago" : ""), l.depois ? nome(l.depois) : (l.data ? "vago" : ""), l.por || "", textoHist({...it, b:null, a:l}).tit])));
+  const blob = new Blob(["﻿" + lin.map(r => r.map(q).join(";")).join("\r\n")], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `registro-mudancas-${nomeSetor(S.setor).replace(/[^\wÀ-ú]+/g,"-")}-${MESES[S.mes].toLowerCase()}-${S.ano}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
 function renderCoord(){
@@ -1672,7 +1753,9 @@ $("dlgX").onclick = () => $("dlg").close();
 $("dlg").addEventListener("click", e => { if (e.target === $("dlg")) $("dlg").close(); });
 document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => abrirAba(b.dataset.tab));
 document.addEventListener("change", async ev => {
-  if (ev.target.id === "histSo") renderHist();
+  if (ev.target.id === "hfModo") { S.hf.modo = ev.target.value; renderHist(); }
+  if (ev.target.id === "hfMed") { S.hf.med = ev.target.value; renderHist(); }
+  if (ev.target.id === "hfTipo") { S.hf.tipo = ev.target.value; renderHist(); }
   if (ev.target.id === "hospSel") trocarHosp(ev.target.value);
   const tc = ev.target.closest && ev.target.closest("[data-trocacoord]");
   if (tc && tc.value) { // troca o coordenador do setor: tira os atuais e coloca o escolhido
@@ -1704,6 +1787,7 @@ async function acaoConta(a){
   if (a === "trocarUsuario") { esquecerLogin(); await sb.auth.signOut(); S.conta = null; return telaLogin(); }
 }
 document.addEventListener("click", async ev => {
+  if (ev.target.id === "hfBaixar") return baixarHist();
   const a2 = ev.target.closest("[data-a2]"); if (a2) { a2.disabled = true; try { await acaoConta(a2.dataset.a2); } finally { a2.disabled = false; } return; }
   const ah = ev.target.closest("[data-abrirh]"); if (ah) { const tk = ah.dataset.abrirh; if ($("app").hidden) { S.token = tk; S.hosp = null; S.carregado = false; carregar(); } else { trocarHosp(tk); window.scrollTo(0,0); } return; }
   const ap = ev.target.closest("[data-aprovar]"); if (ap) { ap.disabled = true; const { error } = await sb.rpc("escala_aprovar_cadastro", {p_user:ap.dataset.aprovar, p_aprovar:true}); if (error) { ap.disabled = false; return toast(error.message); } toast("Cadastro aprovado. O plantonista já pode ver a escala."); return carregar(); }
