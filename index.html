@@ -365,12 +365,9 @@ nav.tabs button .badge{animation:bate 2.4s ease-in-out infinite}
 .spark{display:flex;align-items:flex-end;gap:2px;height:22px;margin-top:auto;opacity:.9}
 .spark i{flex:1;min-width:2px;border-radius:2px;height:max(3px,calc(var(--v)*100%));background:color-mix(in srgb,var(--vago) calc(25% + var(--v)*60%),var(--surface2))}
 .kpi.good .spark i{background:color-mix(in srgb,var(--ok) 35%,var(--surface2))}
-.kpi.ring{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;column-gap:14px}
-.kpi.ring .kh{grid-column:1/-1}
-.rg{grid-row:2;width:84px;height:84px;margin-top:6px;border-radius:50%;display:grid;place-items:center;
+.rg{border-radius:50%;display:grid;place-items:center;
   background:radial-gradient(closest-side,var(--surface) 76%,transparent 77% 100%),conic-gradient(from -90deg,var(--accent2),var(--accent) calc(var(--p)*1%),color-mix(in srgb,var(--accent) 13%,transparent) 0)}
 .rg>b{font-size:20px;margin:0}
-.kpi.ring small{grid-row:2;align-self:center}
 .anim .rg{animation:enche 1.2s var(--ease) both}
 @keyframes enche{from{--p:0}}
 .spark i{transform-origin:bottom}
@@ -501,15 +498,13 @@ dialog::backdrop{background:rgba(6,14,44,.45);-webkit-backdrop-filter:blur(4px);
   .brand{flex:1 1 0;min-width:0}
   .setorPick select{font-size:16px;width:100%}
   .month{flex:1 1 0;min-width:0;justify-content:space-between}
-  .month b{font-size:14px;min-width:0;white-space:nowrap}
+  .month b{font-size:13px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .month{padding:3px;flex-grow:1.35}
+  .month .iconbtn{width:28px}
+  .month b{overflow:visible;text-overflow:clip}
   .iconbtn{width:32px;height:32px}
   .kpis{grid-template-columns:1fr 1fr;gap:8px}
-  .kpi{padding:11px 12px;min-height:112px;border-radius:16px}
-  .kpi>b{font-size:30px}
   .kh{font-size:12px;gap:6px} .ki{width:24px;height:24px}
-  .kpi.ring{grid-template-columns:1fr}
-  .kpi.ring .rg{width:64px;height:64px;margin-top:2px} .rg>b{font-size:16px}
-  .kpi.ring small{grid-row:auto}
   .toolbar{border-radius:14px}
   .status{margin-left:0}
   .cal{gap:3px}
@@ -528,6 +523,53 @@ dialog::backdrop{background:rgba(6,14,44,.45);-webkit-backdrop-filter:blur(4px);
   .brand,.month{box-shadow:none;border:0;background:none}
   .month .iconbtn{display:none}
 }
+
+/* ---------- cartões compactos + vídeos de ajuda (dez/2026) ---------- */
+.kpis{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px}
+.kpi{min-height:0;display:flex;flex-direction:row;align-items:center;gap:10px;padding:10px 14px;border-radius:16px}
+.kpi .ki{flex:none;width:34px;height:34px;border-radius:11px}
+.kpi .ki svg{width:18px;height:18px}
+.kt{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.25}
+.kl{font-size:13px;font-weight:700;color:var(--ink)}
+.kt small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi>b{font-size:30px;margin:0;flex:none}
+.kpi.mine .kl{color:#fff}
+.kpi .rg{flex:none;width:34px;height:34px;margin:0;background:radial-gradient(closest-side,var(--surface) 62%,transparent 64% 100%),conic-gradient(from -90deg,var(--accent2),var(--accent) calc(var(--p)*1%),color-mix(in srgb,var(--accent) 15%,transparent) 0)}
+.aprenda{margin-bottom:16px}
+.ap-tit{margin:0 0 8px 2px;font-size:11.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.ap-vids{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ap-v{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;text-align:left;border:1px solid rgba(255,255,255,.25);border-radius:16px;padding:10px 14px;color:#fff;
+  background:linear-gradient(135deg,#3f6cf5,#2a46c9 60%,#4a3cd2);box-shadow:0 10px 24px -12px rgba(40,70,200,.8);transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
+.ap-v:nth-child(2){background:linear-gradient(135deg,#4f7dff,#3657e0 60%,#2b8ad8)}
+.ap-v:nth-child(3){background:linear-gradient(135deg,#5b6cff,#4338ca 60%,#6d3fd6)}
+.ap-v::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.28) 50%,transparent 70%);transform:translateX(-110%);transition:transform .9s var(--ease);pointer-events:none}
+.ap-v:hover{transform:translateY(-3px);box-shadow:0 16px 30px -12px rgba(40,70,200,.9)}
+.ap-v:hover::after{transform:translateX(110%)}
+.ap-v:active{transform:scale(.98)}
+.ap-play{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);transition:transform .35s var(--ease)}
+.ap-play svg{width:16px;height:16px;fill:#fff;margin-left:2px}
+.ap-v:hover .ap-play{transform:scale(1.12)}
+.ap-tx{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.ap-tx small{font-size:11px;font-weight:600;opacity:.8}
+.ap-tx b{font-size:14px;font-weight:700}
+.anim .ap-v{animation:surge .7s var(--ease) both}
+.anim .ap-v:nth-child(2){animation-delay:.08s} .anim .ap-v:nth-child(3){animation-delay:.16s}
+dialog.dlg-video{max-width:min(440px,calc(100vw - 24px))}
+.ap-video{display:block;width:100%;max-height:72vh;border-radius:14px;background:#000}
+@media (min-width:1000px){ .kpi>b{font-size:32px} }
+@media (max-width:640px){
+  .kpis{grid-template-columns:1fr 1fr;gap:8px}
+  .kpi{min-height:0;padding:9px 11px;border-radius:14px;display:grid;grid-template-columns:auto 1fr;grid-template-areas:"ic n" "t t";gap:4px 8px;align-items:center}
+  .kpi>.ki,.kpi>.rg{grid-area:ic} .kpi>b{grid-area:n;text-align:right} .kpi>.kt{grid-area:t}
+  .kpi .ki,.kpi .rg{width:28px;height:28px}
+  .kl{font-size:12px} .kt small{font-size:10.5px}
+  .kpi>b{font-size:22px}
+  .ap-vids{gap:6px}
+  .ap-v{flex-direction:column;align-items:flex-start;gap:6px;padding:9px 10px;border-radius:14px}
+  .ap-play{width:28px;height:28px} .ap-play svg{width:13px;height:13px}
+  .ap-tx b{font-size:12.5px}
+}
+@media print{ .aprenda{display:none!important} }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -571,6 +613,14 @@ dialog::backdrop{background:rgba(6,14,44,.45);-webkit-backdrop-filter:blur(4px);
   </div>
   <section id="p-escala">
     <div class="summary kpis" id="resumo"></div>
+    <div class="aprenda">
+      <p class="ap-tit">Clique aqui e aprenda no programa</p>
+      <div class="ap-vids">
+        <button type="button" class="ap-v" data-video="1"><span class="ap-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="ap-tx"><small>Vídeo 1</small><b>Repassar plantão</b></span></button>
+        <button type="button" class="ap-v" data-video="2"><span class="ap-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="ap-tx"><small>Vídeo 2</small><b>Trocar plantão</b></span></button>
+        <button type="button" class="ap-v" data-video="3"><span class="ap-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span><span class="ap-tx"><small>Vídeo 3</small><b>Assumir plantão disponível</b></span></button>
+      </div>
+    </div>
     <div class="toolbar">
       <div class="viewtog" role="group" aria-label="Formato da escala"><button id="vCal" type="button">Calendário</button><button id="vLista" type="button">Lista</button></div>
       <label class="sw-tog"><input type="checkbox" id="soMeus"><i aria-hidden="true"></i> Destacar só meus plantões</label>
@@ -992,13 +1042,12 @@ function renderEscala(){
   const totalSlots = diasMes().length * TURNOS.reduce((a,t) => a + vagas(null,t), 0);
   let hMeu = 0; if (S.eu) setoresAtivos().forEach(x => { const h = statsMes(x.id).horas[S.eu]; if (h) hMeu += h.total; });
   const pct = totalSlots ? Math.round((totalSlots-st.vag.length)/totalSlots*100) : 0;
-  const porDia = diasMes().map(d => st.vag.filter(x => x.d === d).length), maxD = Math.max(1, ...porDia);
-  const barras = `<span class="spark" aria-hidden="true">${porDia.map(n => `<i style="--v:${n/maxD}"></i>`).join("")}</span>`;
-  $("resumo").innerHTML = `
-    <div class="kpi ${st.vag.length ? "bad":"good"}"><div class="kh"><span class="ki">${IC.vago}</span>Plantões vagos</div><b data-n="${st.vag.length}">${st.vag.length}</b><small>${st.futVag.length} ainda por vir</small>${barras}</div>
-    <div class="kpi ${st.ofe.length ? "warn":""}"><div class="kh"><span class="ki">${IC.troca}</span>Para repasse</div><b data-n="${st.ofe.length}">${st.ofe.length}</b><small>oferecidos pelos colegas</small></div>
-    <div class="kpi ring"><div class="kh"><span class="ki">${IC.ok}</span>Escala preenchida</div><div class="rg" style="--p:${pct}"><b data-n="${pct}" data-suf="%">${pct}%</b></div><small>${totalSlots - st.vag.length} de ${totalSlots} plantões</small></div>
-    ${S.eu ? `<div class="kpi mine"><div class="kh"><span class="ki">${IC.hora}</span>Suas horas no mês</div><b data-n="${hMeu}" data-suf="h">${hMeu}h</b><small>somando todos os setores</small></div>` : ""}`;
+  const kpi = (cls, ic, rot, sub, n, suf, extra) => `<div class="kpi ${cls}">${extra || `<span class="ki">${ic}</span>`}<span class="kt"><span class="kl">${rot}</span><small>${sub}</small></span><b data-n="${n}"${suf ? ` data-suf="${suf}"` : ""}>${n}${suf}</b></div>`;
+  $("resumo").innerHTML =
+    kpi(st.vag.length ? "bad" : "good", IC.vago, "Plantões vagos", `${st.futVag.length} ainda por vir`, st.vag.length) +
+    kpi(st.ofe.length ? "warn" : "", IC.troca, "Para repasse", "oferecidos pelos colegas", st.ofe.length) +
+    kpi("ring", "", "Escala preenchida", `${totalSlots - st.vag.length} de ${totalSlots} plantões`, pct, "%", `<span class="rg" style="--p:${pct}" aria-hidden="true"></span>`) +
+    (S.eu ? kpi("mine", IC.hora, "Suas horas no mês", "todos os setores", hMeu, "h") : "");
   contarNums($("resumo"));
   const bV = $("bVagas"); bV.textContent = st.futVag.length + st.ofe.length; bV.hidden = !(st.futVag.length + st.ofe.length);
   const minhasTrocas = S.trocas.filter(t => t.para_medico === S.eu || S.coord).length;
@@ -1571,6 +1620,14 @@ function contarNums(root){
 }
 
 /* ---------- eventos ---------- */
+const VIDEOS = {1:["Repassar plantão","videos/1-oferecer-plantao-repasse.mp4"], 2:["Trocar plantão","videos/2-trocar-plantao.mp4"], 3:["Assumir plantão disponível","videos/3-assumir-plantao-disponivel.mp4"]};
+document.querySelectorAll("[data-video]").forEach(b => b.onclick = () => {
+  const [tit, src] = VIDEOS[b.dataset.video];
+  $("sheet").innerHTML = `<div><h3>${esc(tit)}</h3><div class="when">Vídeo ${b.dataset.video} de 3 · como usar a escala</div></div><video class="ap-video" src="${src}" controls autoplay playsinline preload="auto"></video>`;
+  $("dlg").classList.add("dlg-video");
+  if (!$("dlg").open) $("dlg").showModal();
+});
+$("dlg").addEventListener("close", () => { $("dlg").classList.remove("dlg-video"); $("sheet").querySelectorAll("video").forEach(v => { v.pause(); v.removeAttribute("src"); v.load(); }); });
 function irSetor(id){
   S.setor = id; S.cfg = cfgDe(id);
   const u = new URL(location.href); u.search = "?h=" + S.token + "&setor=" + id; history.replaceState(null, "", u.toString());
