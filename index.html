@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Escala de Plantões</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Instrument+Serif:ital@1&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
 /* Layout: cabeçalho fixo com mês e "quem é você"; corpo em abas; escala = uma linha por dia com 3 turnos × N vagas */
 :root{
@@ -258,14 +258,306 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
   .row{break-inside:avoid}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* =====================================================================
+   VISUAL NOVO (dez/2026): vidro fosco sobre fundo azul, barra lateral,
+   cartões com números grandes e animações suaves. Só aparência.
+   ===================================================================== */
+@property --p{syntax:"<number>";inherits:true;initial-value:0}
+:root{
+  --bg:#eef3fc; --surface:#ffffff; --surface2:#e9effb; --line:rgba(37,64,140,.13);
+  --ink:#0d1838; --muted:#5b6890; --accent:#2f5bea; --accent-ink:#ffffff; --accent2:#5b8cff;
+  --glass:rgba(255,255,255,.66); --glass2:rgba(255,255,255,.42); --panel:rgba(236,242,253,.80);
+  --gl-line:rgba(255,255,255,.75); --shadow:0 1px 1px rgba(16,32,80,.04),0 10px 30px -12px rgba(16,32,80,.22);
+  --side-ink:#e8eeff; --side-muted:#93a4d6;
+  --dia:#3347c9; --wknd:#eef1fb;
+  --f-body:"Plus Jakarta Sans","IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-disp:"Plus Jakarta Sans",system-ui,sans-serif; --f-serif:"Instrument Serif",Georgia,serif;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0c1533; --surface:#141f45; --surface2:#1b2a58; --line:rgba(150,170,240,.16);
+  --ink:#e8eeff; --muted:#9dabd6; --accent:#6b93ff; --accent-ink:#071233; --accent2:#8fb0ff;
+  --glass:rgba(22,34,78,.62); --glass2:rgba(22,34,78,.40); --panel:rgba(10,18,48,.70); --gl-line:rgba(160,185,255,.14);
+  --shadow:0 10px 30px -12px rgba(0,0,0,.6); --dia:#4054d6; --tarde-bg:rgba(255,255,255,.04)}}
+body{font-family:var(--f-body);color:var(--ink);background:#0a1a4a;min-height:100vh;-webkit-font-smoothing:antialiased}
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;
+  background:radial-gradient(120% 90% at 0% 0%,#0b1c55 0%,transparent 60%),linear-gradient(140deg,#081845 0%,#1c3fae 48%,#4f86f7 100%)}
+.bg i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;animation:flutua 22s ease-in-out infinite alternate}
+.bg i:nth-child(1){width:46vw;height:46vw;left:-8vw;top:-12vw;background:#2a5cff}
+.bg i:nth-child(2){width:38vw;height:38vw;right:-10vw;top:22vh;background:#7aa7ff;animation-duration:28s;animation-delay:-6s}
+.bg i:nth-child(3){width:34vw;height:34vw;left:30vw;bottom:-16vw;background:#3b2fd1;opacity:.45;animation-duration:32s;animation-delay:-12s}
+@keyframes flutua{0%{transform:translate(0,0) scale(1)}50%{transform:translate(4vw,3vh) scale(1.08)}100%{transform:translate(-3vw,6vh) scale(.95)}}
+
+/* ---------- barra lateral (computador) / barra do topo (celular) ---------- */
+header{background:rgba(8,20,64,.55);-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%);border:0;border-bottom:1px solid rgba(255,255,255,.08);color:var(--side-ink)}
+.side{display:flex;flex-direction:column;gap:10px;padding:12px max(14px,env(safe-area-inset-left,0px)) 0}
+.logo{display:flex;align-items:center;gap:10px;min-width:0}
+.logo-ic{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(140deg,#5b8cff,#2f5bea 55%,#2238b8);box-shadow:0 6px 18px -4px rgba(60,110,255,.7),inset 0 1px 0 rgba(255,255,255,.35)}
+.logo-ic svg{width:21px;height:21px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.logo-tx{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.logo-tx b{font-size:15px;font-weight:700;letter-spacing:-.01em;color:#fff}
+.logo-tx small{font-size:11.5px;color:var(--side-muted)}
+.hbar{padding:0;color:var(--side-muted)}
+.hbar .hosp{color:var(--side-ink);gap:8px;font-size:13px}
+.hbar .hosp .hi{flex:none;width:17px;height:17px;fill:none;stroke:var(--accent2);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hbar .hosp select{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#fff;border-radius:10px;flex:1;min-width:0}
+.hbar .hosp select option{color:#111}
+.navcap{display:none;margin:6px 0 0 12px;font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--side-muted)}
+nav.tabs{position:relative;gap:4px;padding-bottom:10px;scroll-behavior:smooth}
+nav.tabs button{position:relative;z-index:1;display:flex;align-items:center;gap:8px;border:0;border-radius:12px;padding:8px 13px;color:var(--side-muted);font-weight:600;font-size:14px;transition:color .3s var(--ease),background-color .3s}
+nav.tabs button svg{flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .35s var(--ease)}
+nav.tabs button:hover{color:#fff;background:rgba(255,255,255,.06)}
+nav.tabs button:hover svg{transform:scale(1.12)}
+nav.tabs button[aria-selected="true"]{color:#fff;border-bottom-color:transparent;background:transparent}
+.navind{position:absolute;left:0;top:0;z-index:0;border-radius:12px;pointer-events:none;opacity:0;
+  background:linear-gradient(135deg,#4f7dff,#2f5bea);box-shadow:0 8px 22px -6px rgba(64,110,255,.75),inset 0 1px 0 rgba(255,255,255,.3);
+  transition:transform .45s var(--ease),width .45s var(--ease),height .45s var(--ease),opacity .3s}
+.badge{background:#ff5a6a;box-shadow:0 0 0 2px rgba(8,20,64,.6);font-weight:700;margin-left:auto}
+nav.tabs button .badge{animation:bate 2.4s ease-in-out infinite}
+@keyframes bate{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.acct{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--side-ink);position:absolute;right:max(14px,env(safe-area-inset-right,0px));top:12px}
+.acct .av{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;background:linear-gradient(140deg,#ffb37a,#ff6f91);box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+.acct .an{display:none;flex-direction:column;min-width:0;line-height:1.25}
+.acct .an b{font-size:13px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct .an small{font-size:11.5px;color:var(--side-muted)}
+.acct .aa{display:flex;gap:10px}
+.acct .linkbtn{color:var(--accent2);font-size:12.5px;padding:2px 0}
+.acct .linkbtn:hover{color:#fff}
+.side{position:relative}
+
+/* ---------- painel principal ---------- */
+#app{background:var(--panel);-webkit-backdrop-filter:blur(30px) saturate(150%);backdrop-filter:blur(30px) saturate(150%);
+  border:1px solid var(--gl-line);border-radius:26px;margin:10px 8px 24px;padding:18px max(14px,env(safe-area-inset-left,0px)) 50px;max-width:none;
+  box-shadow:0 30px 80px -30px rgba(0,10,50,.55)}
+.pagehead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px;margin-bottom:18px}
+.hello small{display:block;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.hello small::first-letter{text-transform:uppercase}
+.hello h1{margin:4px 0 0;font:800 clamp(26px,4.2vw,40px)/1.08 var(--f-disp);letter-spacing:-.03em;color:var(--ink)}
+.hello h1 em{font:italic 400 1.12em/1 var(--f-serif);letter-spacing:0;background:linear-gradient(120deg,var(--accent),#7b5cff);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.08em}
+.top{padding:0;gap:10px 12px;align-items:center}
+.brand{flex:0 1 auto;background:var(--glass);border:1px solid var(--gl-line);border-radius:14px;padding:5px 12px 6px;box-shadow:var(--shadow)}
+.brand small{font-size:10px;font-weight:700;letter-spacing:.1em}
+.setorPick select{font-size:17px;font-weight:700;color:var(--ink)}
+.month{background:var(--glass);border:1px solid var(--gl-line);border-radius:14px;padding:4px;box-shadow:var(--shadow)}
+.month b{font:700 16px var(--f-disp);min-width:140px}
+.iconbtn{border:0;border-radius:10px;background:transparent;color:var(--ink);transition:background .25s,transform .25s var(--ease)}
+.iconbtn:hover{background:var(--accent);color:#fff;transform:scale(1.06)}
+.iconbtn:active{transform:scale(.94)}
+
+/* ---------- cartões de números ---------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{position:relative;overflow:hidden;background:var(--glass);border:1px solid var(--gl-line);border-radius:20px;padding:14px 16px 14px;box-shadow:var(--shadow);
+  display:flex;flex-direction:column;gap:4px;min-height:128px;transition:transform .4s var(--ease),box-shadow .4s var(--ease)}
+.kpi:hover{transform:translateY(-3px);box-shadow:0 18px 40px -16px rgba(20,40,110,.45)}
+.kpi::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);transform:translateX(-110%);transition:transform .9s var(--ease);pointer-events:none}
+.kpi:hover::after{transform:translateX(110%)}
+.kh{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--muted)}
+.ki{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.ki svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.kpi>b,.rg>b{font:800 38px/1.05 var(--f-disp);letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--ink);margin-top:4px}
+.kpi small{font-size:12px;color:var(--muted)}
+.kpi.bad .ki{background:color-mix(in srgb,var(--vago) 14%,transparent);color:var(--vago)} .kpi.bad>b{color:var(--vago)}
+.kpi.good .ki{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.kpi.warn .ki{background:color-mix(in srgb,var(--oferta) 16%,transparent);color:var(--oferta)} .kpi.warn>b{color:var(--oferta)}
+.kpi.mine{background:linear-gradient(140deg,#2f5bea,#4c3fd6);border-color:rgba(255,255,255,.2);color:#fff}
+.kpi.mine .kh,.kpi.mine small{color:rgba(255,255,255,.78)} .kpi.mine>b{color:#fff} .kpi.mine .ki{background:rgba(255,255,255,.18);color:#fff}
+.spark{display:flex;align-items:flex-end;gap:2px;height:22px;margin-top:auto;opacity:.9}
+.spark i{flex:1;min-width:2px;border-radius:2px;height:max(3px,calc(var(--v)*100%));background:color-mix(in srgb,var(--vago) calc(25% + var(--v)*60%),var(--surface2))}
+.kpi.good .spark i{background:color-mix(in srgb,var(--ok) 35%,var(--surface2))}
+.kpi.ring{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;column-gap:14px}
+.kpi.ring .kh{grid-column:1/-1}
+.rg{grid-row:2;width:84px;height:84px;margin-top:6px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(closest-side,var(--surface) 76%,transparent 77% 100%),conic-gradient(from -90deg,var(--accent2),var(--accent) calc(var(--p)*1%),color-mix(in srgb,var(--accent) 13%,transparent) 0)}
+.rg>b{font-size:20px;margin:0}
+.kpi.ring small{grid-row:2;align-self:center}
+.anim .rg{animation:enche 1.2s var(--ease) both}
+@keyframes enche{from{--p:0}}
+.spark i{transform-origin:bottom}
+.anim .spark i{animation:sobe .8s var(--ease) both}
+
+/* ---------- barra de ferramentas e legenda ---------- */
+.toolbar{background:var(--glass2);border:1px solid var(--gl-line);border-radius:16px;padding:8px;gap:8px;margin-bottom:10px}
+.btn{border:1px solid var(--line);background:var(--glass);border-radius:11px;font-weight:600;transition:transform .25s var(--ease),box-shadow .25s,background .25s,border-color .25s}
+.btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 16px -8px rgba(30,60,160,.5);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.btn:active:not(:disabled){transform:translateY(0) scale(.97)}
+.btn.primary{background:linear-gradient(135deg,var(--accent2),var(--accent));border-color:transparent;color:#fff;box-shadow:0 6px 18px -8px rgba(47,91,234,.8)}
+.viewtog{position:relative;display:inline-grid;grid-template-columns:1fr 1fr;border:0;border-radius:11px;background:color-mix(in srgb,var(--accent) 10%,transparent);padding:3px;overflow:visible}
+.viewtog::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);border-radius:9px;background:linear-gradient(135deg,var(--accent2),var(--accent));box-shadow:0 4px 12px -4px rgba(47,91,234,.7);transition:transform .4s var(--ease)}
+.viewtog:has(#vLista[aria-pressed="true"])::before{transform:translateX(100%)}
+.viewtog button{position:relative;background:transparent;border-radius:9px;padding:5px 14px;transition:color .3s}
+.viewtog button[aria-pressed="true"]{background:transparent;color:#fff}
+.sw-tog{cursor:pointer;user-select:none}
+.sw-tog input{position:absolute;opacity:0;width:1px;height:1px}
+.sw-tog i{width:34px;height:20px;border-radius:20px;background:color-mix(in srgb,var(--muted) 35%,transparent);position:relative;transition:background .3s;flex:none}
+.sw-tog i::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .35s var(--ease)}
+.sw-tog input:checked+i{background:var(--accent)} .sw-tog input:checked+i::after{transform:translateX(14px)}
+.sw-tog input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
+.status{margin-left:auto;padding:0 6px}
+.status.on i{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent);animation:vivo 2s infinite}
+@keyframes vivo{70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.legend{padding:0 4px}
+.sw{border-radius:4px}
+
+/* ---------- calendário e lista ---------- */
+.cal{gap:8px}
+.cal .wd{background:transparent;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:10px;color:var(--muted)}
+.cday{background:var(--glass);border:1px solid var(--gl-line);border-radius:16px;box-shadow:var(--shadow);transition:transform .35s var(--ease),box-shadow .35s var(--ease)}
+.cday:not(.vazio):hover{transform:translateY(-3px);box-shadow:0 16px 34px -14px rgba(20,40,110,.45);z-index:2}
+.cday.vazio{box-shadow:none}
+.cdh{background:linear-gradient(135deg,color-mix(in srgb,var(--dia) 82%,#fff),var(--dia));padding:5px 9px}
+.cday.wknd .cdh{background:linear-gradient(135deg,#ffd76a,var(--fds))}
+.cday.fer .cdh{background:linear-gradient(135deg,#ef6a5b,var(--ferc))}
+.cday.today{outline:0;box-shadow:0 0 0 2px var(--accent),0 0 0 6px color-mix(in srgb,var(--accent) 22%,transparent),0 18px 40px -14px rgba(47,91,234,.6)}
+.ct{border-top:1px solid var(--line)}
+.ct.T{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.slot{border-radius:8px;transition:transform .22s var(--ease),filter .2s,box-shadow .22s}
+.slot:hover{filter:brightness(.97);transform:scale(1.03);box-shadow:0 4px 10px -4px rgba(20,40,110,.35)}
+.slot.mine{border:2px solid var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 18%,transparent)}
+.slot.vago{animation:none}
+.grid{background:var(--glass);border:1px solid var(--gl-line);border-radius:18px;box-shadow:var(--shadow);overflow:clip}
+.row.head{background:color-mix(in srgb,var(--surface2) 85%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.row{transition:background .25s}
+.row:not(.head):hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.row.today{box-shadow:inset 4px 0 0 var(--accent)}
+
+/* ---------- cartões, listas, formulários ---------- */
+.card{background:var(--glass);border:1px solid var(--gl-line);border-radius:20px;padding:16px 18px;box-shadow:var(--shadow)}
+.card h2{font:700 17px var(--f-disp);letter-spacing:-.01em}
+.li{transition:background .25s;border-radius:10px}
+.chip,.tag{background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);font-weight:600}
+.pill{background:var(--glass);border-color:var(--gl-line)}
+.form input,.form select,.sheet select,.busca,.stack input,.stack select,.who select{background:var(--surface);border:1px solid var(--line);border-radius:11px;transition:border-color .25s,box-shadow .25s}
+.form input:focus,.form select:focus,.sheet select:focus,.busca:focus,.stack input:focus,.stack select:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 18%,transparent)}
+th{text-transform:uppercase;letter-spacing:.05em;font-size:11px}
+tbody tr{transition:background .2s} tbody tr:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.linkbtn{color:var(--accent)}
+
+/* ---------- janelas, avisos ---------- */
+dialog{border-radius:22px;background:color-mix(in srgb,var(--surface) 88%,transparent);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);border:1px solid var(--gl-line);box-shadow:0 30px 80px -20px rgba(0,10,50,.6)}
+dialog[open]{animation:abre .45s var(--ease)}
+dialog::backdrop{background:rgba(6,14,44,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+@keyframes abre{from{opacity:0;transform:translateY(16px) scale(.96)}}
+.pick button{border-radius:11px;transition:background .2s,transform .2s var(--ease)}
+.pick button:hover{transform:translateX(3px)}
+#toast{background:rgba(10,22,66,.9);color:#fff;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-radius:14px;border:1px solid rgba(255,255,255,.12)}
+#toast:not([hidden]){animation:toast .5s var(--ease)}
+@keyframes toast{from{opacity:0;transform:translate(-50%,20px) scale(.96)}}
+
+/* ---------- telas de login/cadastro ---------- */
+#telaFora{min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding-top:6vh}
+.tela{width:100%;animation:entra .7s var(--ease) both}
+.tela::before{content:"";display:block;width:58px;height:58px;margin:0 auto 16px;border-radius:18px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4.5' width='18' height='16' rx='3.5'/%3E%3Cpath d='M8 2.5v4M16 2.5v4M12 10.5v6M9 13.5h6'/%3E%3C/svg%3E") center/30px no-repeat,linear-gradient(140deg,#5b8cff,#2f5bea 55%,#2238b8);
+  box-shadow:0 12px 30px -8px rgba(60,110,255,.8)}
+.tela .card{background:var(--panel);-webkit-backdrop-filter:blur(30px) saturate(150%);backdrop-filter:blur(30px) saturate(150%);border-radius:24px;padding:24px;box-shadow:0 30px 80px -30px rgba(0,10,50,.7)}
+.tela h1{font:800 24px var(--f-disp);letter-spacing:-.02em}
+
+/* ---------- animações de entrada ---------- */
+@keyframes entra{from{opacity:0;transform:translateY(14px)}}
+@keyframes surge{from{opacity:0;transform:translateY(10px) scale(.97)}}
+@keyframes sobe{from{transform:scaleY(0)}}
+.anim main>section:not([hidden]),.anim .pagehead{animation:entra .6s var(--ease) both}
+.anim .kpi{animation:surge .7s var(--ease) both}
+.anim .kpi:nth-child(2){animation-delay:.06s} .anim .kpi:nth-child(3){animation-delay:.12s} .anim .kpi:nth-child(4){animation-delay:.18s}
+.anim main>section>.card{animation:surge .6s var(--ease) both}
+.anim main>section>.card:nth-child(2){animation-delay:.07s} .anim main>section>.card:nth-child(3){animation-delay:.14s} .anim main>section>.card:nth-child(n+4){animation-delay:.2s}
+.anim .cday{animation:surge .55s var(--ease) both}
+.anim .cal>:nth-child(7n+1){animation-delay:.10s} .anim .cal>:nth-child(7n+2){animation-delay:.13s} .anim .cal>:nth-child(7n+3){animation-delay:.16s}
+.anim .cal>:nth-child(7n+4){animation-delay:.19s} .anim .cal>:nth-child(7n+5){animation-delay:.22s} .anim .cal>:nth-child(7n+6){animation-delay:.25s} .anim .cal>:nth-child(7n){animation-delay:.28s}
+.anim .row:not(.head){animation:entra .5s var(--ease) both}
+
+/* ---------- computador: barra lateral fixa ---------- */
+@media (min-width:1000px){
+  header{position:fixed;left:0;top:0;bottom:0;width:256px;border-bottom:0;border-right:1px solid rgba(255,255,255,.08);background:rgba(6,16,54,.5);overflow:auto;scrollbar-width:none}
+  .side{min-height:100%;padding:22px 16px 16px;gap:14px}
+  .logo{padding:0 4px 6px}
+  .hbar{padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07)}
+  .navcap{display:block}
+  nav.tabs{flex-direction:column;overflow:visible;padding:0}
+  nav.tabs button{padding:10px 12px;width:100%}
+  .acct{position:static;margin-top:auto;flex-wrap:wrap;padding:12px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)}
+  .acct .an{display:flex;flex:1}
+  .acct .aa{width:100%;padding-left:44px}
+  #app{margin:14px 14px 24px 270px;padding:26px 28px 60px;min-height:calc(100vh - 38px)}
+  .kpi>b{font-size:42px}
+}
+@media (min-width:1500px){ #app{padding-inline:40px} }
+/* ---------- celular ---------- */
+@media (max-width:999px){
+  header{position:sticky;background:rgba(8,20,64,.9)}
+  .side{padding-right:max(14px,env(safe-area-inset-right,0px))}
+  .logo{padding-right:150px}
+  .hbar .hosp{font-size:12.5px}
+  nav.tabs{margin:0 -14px;padding:0 14px 10px}
+  nav.tabs button{padding:7px 12px;font-size:13.5px}
+  nav.tabs button .badge{margin-left:2px}
+}
+@media (max-width:640px){
+  #app{margin:8px 6px 20px;border-radius:22px;padding:16px 10px 40px}
+  .pagehead{gap:12px}
+  .hello h1{font-size:28px}
+  .top{width:100%}
+  .brand{flex:1 1 0;min-width:0}
+  .setorPick select{font-size:16px;width:100%}
+  .month{flex:1 1 0;min-width:0;justify-content:space-between}
+  .month b{font-size:14px;min-width:0;white-space:nowrap}
+  .iconbtn{width:32px;height:32px}
+  .kpis{grid-template-columns:1fr 1fr;gap:8px}
+  .kpi{padding:11px 12px;min-height:112px;border-radius:16px}
+  .kpi>b{font-size:30px}
+  .kh{font-size:12px;gap:6px} .ki{width:24px;height:24px}
+  .kpi.ring{grid-template-columns:1fr}
+  .kpi.ring .rg{width:64px;height:64px;margin-top:2px} .rg>b{font-size:16px}
+  .kpi.ring small{grid-row:auto}
+  .toolbar{border-radius:14px}
+  .status{margin-left:0}
+  .cal{gap:3px}
+  .cday{border-radius:9px}
+  .cday:not(.vazio):hover{transform:none}
+  .card{border-radius:16px}
+  .acct .aa .linkbtn[data-a2="trocarSenha"]{display:none}
+  .logo{padding-right:110px}
+  .logo-tx b{font-size:14px}
+}
+@media print{
+  .bg,header,.hello,.kpis{display:none!important}
+  #app{margin:0;padding:0;border:0;box-shadow:none;background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .cday,.grid,.card{box-shadow:none;background:#fff}
+  .pagehead{margin-bottom:6px}
+  .brand,.month{box-shadow:none;border:0;background:none}
+  .month .iconbtn{display:none}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
 <header id="hdr">
-  <div class="wrap">
-    <div class="hbar"><div class="hosp" id="hospBox"></div><div class="acct" id="acctBox"></div></div>
+  <div class="side">
+    <div class="logo"><span class="logo-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3.5"/><path d="M8 2.5v4M16 2.5v4M12 10.5v6M9 13.5h6"/></svg></span>
+      <div class="logo-tx"><b>Escala de Plantões</b><small id="modoLbl">Escala médica</small></div></div>
+    <div class="hbar"><div class="hosp" id="hospBox"></div></div>
+    <p class="navcap">Menu</p>
+    <nav class="tabs" role="tablist"><span class="navind" aria-hidden="true"></span>
+      <button role="tab" data-tab="escala" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg><span class="tl">Escala</span></button>
+      <button role="tab" data-tab="meus" id="tabMeus" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span class="tl">Meus plantões</span></button>
+      <button role="tab" data-tab="vagas"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16h.01"/></svg><span class="tl">Vagas abertas</span> <span class="badge" id="bVagas" hidden></span></button>
+      <button role="tab" data-tab="horas"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span class="tl">Horas</span></button>
+      <button role="tab" data-tab="trocas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg><span class="tl">Trocas</span> <span class="badge" id="bTrocas" hidden></span></button>
+      <button role="tab" data-tab="historico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5M12 8v4l3 2"/></svg><span class="tl">Histórico</span></button>
+      <button role="tab" data-tab="coord" id="tabCoord" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span class="tl">Coordenação</span> <span class="badge" id="bCad" hidden></span></button>
+      <button role="tab" data-tab="dev" id="tabDev" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/></svg><span class="tl">Desenvolvedor</span></button>
+    </nav>
+    <div class="acct" id="acctBox"></div>
+  </div>
+</header>
+
+<main class="wrap" id="app">
+  <div class="pagehead">
+    <div class="hello"><small id="hojeLbl"></small><h1 id="saud">Olá</h1></div>
     <div class="top">
-      <div class="brand"><small id="modoLbl">Escala médica</small>
+      <div class="brand"><small>Setor</small>
         <label class="setorPick"><span class="sr">Setor</span><select id="setorSel" aria-label="Setor"><option>Carregando…</option></select></label></div>
       <div class="month">
         <button class="iconbtn" id="prev" aria-label="Mês anterior">‹</button>
@@ -276,25 +568,12 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
         <select id="eu"><option value="">— escolha seu nome —</option></select>
       </label>
     </div>
-    <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="escala" aria-selected="true">Escala</button>
-      <button role="tab" data-tab="meus" id="tabMeus" hidden>Meus plantões</button>
-      <button role="tab" data-tab="vagas">Vagas abertas <span class="badge" id="bVagas" hidden></span></button>
-      <button role="tab" data-tab="horas">Horas</button>
-      <button role="tab" data-tab="trocas">Trocas <span class="badge" id="bTrocas" hidden></span></button>
-      <button role="tab" data-tab="historico">Histórico</button>
-      <button role="tab" data-tab="coord" id="tabCoord" hidden>Coordenação <span class="badge" id="bCad" hidden></span></button>
-      <button role="tab" data-tab="dev" id="tabDev" hidden>Desenvolvedor</button>
-    </nav>
   </div>
-</header>
-
-<main class="wrap" id="app">
   <section id="p-escala">
-    <div class="summary" id="resumo"></div>
+    <div class="summary kpis" id="resumo"></div>
     <div class="toolbar">
       <div class="viewtog" role="group" aria-label="Formato da escala"><button id="vCal" type="button">Calendário</button><button id="vLista" type="button">Lista</button></div>
-      <label><input type="checkbox" id="soMeus"> Destacar só meus plantões</label>
+      <label class="sw-tog"><input type="checkbox" id="soMeus"><i aria-hidden="true"></i> Destacar só meus plantões</label>
       <button class="btn small" id="copiarTxt">Enviar escala (WhatsApp)</button>
       <button class="btn small" id="baixarCsv">Baixar planilha (CSV)</button>
       <button class="btn small" id="imprimir">Imprimir</button>
@@ -667,12 +946,15 @@ function render(){
   if (!S.coord && S.tab === "coord") abrirAba("escala");
   if (!ehDev() && S.tab === "dev") abrirAba("escala");
   if (!S.eu && S.tab === "meus") abrirAba("escala");
+  if (!S._animou) { S._animou = true; pulso(); }
+  requestAnimationFrame(moverInd);
   // hospital: lista da conta (coordenação) ou hospitais já abertos neste aparelho (médico)
   const hl = S.conta ? S.conta.hospitais.map(h => ({token:h.token, nome:h.nome})) : [];
   if (!hl.some(h => h.token === S.token)) hl.unshift({token:S.token, nome:S.hosp.nome});
-  $("hospBox").innerHTML = hl.length > 1 ? `<span aria-hidden="true">🏥</span><select id="hospSel" aria-label="Hospital">${hl.map(h => `<option value="${esc(h.token)}" ${h.token===S.token?"selected":""}>${esc(h.nome)}</option>`).join("")}</select>`
-    : `<span aria-hidden="true">🏥</span><span>${esc(S.hosp.nome)}</span>`;
-  $("acctBox").innerHTML = S.conta ? `<span>${esc(S.conta.medico_nome || S.conta.nome)} · ${esc(PERFIL_TXT[S.conta.perfil] || "")}</span><button class="linkbtn" data-a2="trocarSenha">Trocar senha</button><button class="linkbtn" data-a2="sair">Sair</button>` : "";
+  $("hospBox").innerHTML = hl.length > 1 ? `${IC_HOSP}<select id="hospSel" aria-label="Hospital">${hl.map(h => `<option value="${esc(h.token)}" ${h.token===S.token?"selected":""}>${esc(h.nome)}</option>`).join("")}</select>`
+    : `${IC_HOSP}<span>${esc(S.hosp.nome)}</span>`;
+  $("acctBox").innerHTML = S.conta ? `<span class="av" aria-hidden="true">${esc(iniciaisTxt(S.conta.medico_nome || S.conta.nome))}</span><span class="an"><b>${esc(S.conta.medico_nome || S.conta.nome)}</b><small>${esc(PERFIL_TXT[S.conta.perfil] || "")}</small></span><span class="aa"><button class="linkbtn" data-a2="trocarSenha">Trocar senha</button><button class="linkbtn" data-a2="sair">Sair</button></span>` : "";
+  saudacao();
   // setor
   const ss = $("setorSel"); const lista = S.coord ? S.setores : setoresAtivos();
   ss.innerHTML = lista.length ? lista.map(x => `<option value="${x.id}">${esc(x.nome)}${x.ativo ? "" : " (arquivado)"}</option>`).join("") : `<option value="">Nenhum setor cadastrado</option>`;
@@ -688,7 +970,7 @@ function render(){
     return;
   }
   renderEscala(); renderMeus(); renderVagas(); renderHoras(); renderTrocas(); renderHist(); if (S.coord) renderCoord(); if (ehDev()) renderDev();
-  document.documentElement.style.setProperty("--hh", $("hdr").offsetHeight + "px");
+  setHH();
 }
 
 function statsMes(s){
@@ -709,11 +991,15 @@ function renderEscala(){
   const st = statsMes(); const hoje = hojeIso();
   const totalSlots = diasMes().length * TURNOS.reduce((a,t) => a + vagas(null,t), 0);
   let hMeu = 0; if (S.eu) setoresAtivos().forEach(x => { const h = statsMes(x.id).horas[S.eu]; if (h) hMeu += h.total; });
+  const pct = totalSlots ? Math.round((totalSlots-st.vag.length)/totalSlots*100) : 0;
+  const porDia = diasMes().map(d => st.vag.filter(x => x.d === d).length), maxD = Math.max(1, ...porDia);
+  const barras = `<span class="spark" aria-hidden="true">${porDia.map(n => `<i style="--v:${n/maxD}"></i>`).join("")}</span>`;
   $("resumo").innerHTML = `
-    <span class="pill ${st.vag.length ? "bad":""}"><b>${st.vag.length}</b> plantões vagos</span>
-    <span class="pill ${st.ofe.length ? "warn":""}"><b>${st.ofe.length}</b> oferecidos para repasse</span>
-    <span class="pill"><b>${Math.round((totalSlots-st.vag.length)/totalSlots*100)}%</b> preenchida</span>
-    ${S.eu ? `<span class="pill"><b>${hMeu}h</b> suas no mês (todos os setores)</span>` : ""}`;
+    <div class="kpi ${st.vag.length ? "bad":"good"}"><div class="kh"><span class="ki">${IC.vago}</span>Plantões vagos</div><b data-n="${st.vag.length}">${st.vag.length}</b><small>${st.futVag.length} ainda por vir</small>${barras}</div>
+    <div class="kpi ${st.ofe.length ? "warn":""}"><div class="kh"><span class="ki">${IC.troca}</span>Para repasse</div><b data-n="${st.ofe.length}">${st.ofe.length}</b><small>oferecidos pelos colegas</small></div>
+    <div class="kpi ring"><div class="kh"><span class="ki">${IC.ok}</span>Escala preenchida</div><div class="rg" style="--p:${pct}"><b data-n="${pct}" data-suf="%">${pct}%</b></div><small>${totalSlots - st.vag.length} de ${totalSlots} plantões</small></div>
+    ${S.eu ? `<div class="kpi mine"><div class="kh"><span class="ki">${IC.hora}</span>Suas horas no mês</div><b data-n="${hMeu}" data-suf="h">${hMeu}h</b><small>somando todos os setores</small></div>` : ""}`;
+  contarNums($("resumo"));
   const bV = $("bVagas"); bV.textContent = st.futVag.length + st.ofe.length; bV.hidden = !(st.futVag.length + st.ofe.length);
   const minhasTrocas = S.trocas.filter(t => t.para_medico === S.eu || S.coord).length;
   const bT = $("bTrocas"); bT.textContent = minhasTrocas; bT.hidden = !minhasTrocas;
@@ -1124,6 +1410,41 @@ function csv(){
 }
 async function copiar(txt, ok){ try { await navigator.clipboard.writeText(txt); toast(ok); } catch(e) { const ta = document.createElement("textarea"); ta.value = txt; document.body.append(ta); ta.select(); try { document.execCommand("copy"); toast(ok); } catch(_) { toast("Não consegui copiar. Selecione e copie manualmente."); } ta.remove(); } }
 
+/* ---------- visual: saudação, animações ---------- */
+const IC_HOSP = `<svg class="hi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V8l8-5 8 5v13"/><path d="M10 21v-5h4v5M12 8v5M9.5 10.5h5"/></svg>`;
+const svgI = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const IC = { vago: svgI('<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16h.01"/>'), troca: svgI('<path d="M7 7h13l-4-4M17 17H4l4 4"/>'),
+  ok: svgI('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/>'), hora: svgI('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>') };
+function iniciaisTxt(n){ const p = String(n || "").trim().split(/\s+/).filter(x => !/^dra?\.?$/i.test(x)); return ((p[0]||"?")[0] + (p.length > 1 ? p[p.length-1][0] : "")).toUpperCase(); }
+function saudacao(){
+  const h = new Date().getHours(), oi = h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+  const n = S.conta ? tratamento(S.conta.medico_nome || S.conta.nome).split(/\s+/) : [];
+  const quem = n.length ? (/^dra?\.?$|^dr\(a\)\.?$/i.test(n[0]) && n[1] ? n[0] + " " + n[1] : n[0]) : "";
+  $("saud").innerHTML = quem ? `${oi}, <em>${esc(quem)}</em>` : oi;
+  $("hojeLbl").textContent = new Date().toLocaleDateString("pt-BR", {weekday:"long", day:"numeric", month:"long"});
+}
+const semMov = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+let _pulsoT;
+function pulso(){ if (semMov()) return; const b = document.body; b.classList.remove("anim"); void b.offsetWidth; b.classList.add("anim"); clearTimeout(_pulsoT); _pulsoT = setTimeout(() => b.classList.remove("anim"), 1100); }
+function setHH(){ document.documentElement.style.setProperty("--hh", (innerWidth >= 1000 ? 0 : $("hdr").offsetHeight) + "px"); }
+function moverInd(){
+  const nav = document.querySelector("nav.tabs"), ind = nav && nav.querySelector(".navind"), b = nav && nav.querySelector('button[aria-selected="true"]');
+  if (!ind || !b || b.hidden || !b.offsetParent) { if (ind) ind.style.opacity = 0; return; }
+  ind.style.opacity = 1;
+  ind.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`; ind.style.width = b.offsetWidth + "px"; ind.style.height = b.offsetHeight + "px";
+}
+const _nums = {};
+function contarNums(root){
+  root.querySelectorAll("[data-n]").forEach((el, i) => {
+    const key = (el.closest(".kpi") ? [...el.closest(".kpis").children].indexOf(el.closest(".kpi")) : i) + "|" + S.setor + S.mes, alvo = +el.dataset.n, suf = el.dataset.suf || "";
+    const de = key in _nums ? _nums[key] : 0; _nums[key] = alvo;
+    if (de === alvo || semMov()) return;
+    const t0 = performance.now(), dur = 900;
+    const passo = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(de + (alvo - de) * e) + suf; if (k < 1) requestAnimationFrame(passo); };
+    el.textContent = de + suf; requestAnimationFrame(passo);
+  });
+}
+
 /* ---------- eventos ---------- */
 function irSetor(id){
   S.setor = id; S.cfg = cfgDe(id);
@@ -1134,13 +1455,15 @@ function abrirAba(tab){
   S.tab = tab;
   document.querySelectorAll("nav.tabs button").forEach(x => x.setAttribute("aria-selected", x.dataset.tab === tab));
   document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== "p-" + tab);
+  pulso(); moverInd();
+  const b = document.querySelector(`nav.tabs button[data-tab="${tab}"]`); if (b && b.scrollIntoView && innerWidth < 1000) b.scrollIntoView({block:"nearest", inline:"center", behavior:"smooth"});
 }
-$("setorSel").onchange = e => { if (e.target.value) irSetor(e.target.value); };
-$("prev").onclick = () => { if (--S.mes < 0) { S.mes = 11; S.ano--; } carregar(); };
-$("next").onclick = () => { if (++S.mes > 11) { S.mes = 0; S.ano++; } carregar(); };
+$("setorSel").onchange = e => { pulso(); if (e.target.value) irSetor(e.target.value); };
+$("prev").onclick = () => { pulso(); if (--S.mes < 0) { S.mes = 11; S.ano--; } carregar(); };
+$("next").onclick = () => { pulso(); if (++S.mes > 11) { S.mes = 0; S.ano++; } carregar(); };
 $("soMeus").onchange = renderEscala;
-$("vCal").onclick = () => { S.vista = "cal"; store.set("escala_vista","cal"); renderEscala(); };
-$("vLista").onclick = () => { S.vista = "lista"; store.set("escala_vista","lista"); renderEscala(); };
+$("vCal").onclick = () => { pulso(); S.vista = "cal"; store.set("escala_vista","cal"); renderEscala(); };
+$("vLista").onclick = () => { pulso(); S.vista = "lista"; store.set("escala_vista","lista"); renderEscala(); };
 $("copiarTxt").onclick = () => S.setor && enviarImagem();
 $("baixarCsv").onclick = () => S.setor && csv();
 $("imprimir").onclick = () => window.print();
@@ -1366,7 +1689,7 @@ async function enviarForm(f){
   if (f.id === "fFer") { const x = S.set[S.setor]; const dados = {...x.dados, feriados:[...(x.dados.feriados||[]).filter(y => y.data !== $("fData").value), {data:$("fData").value, nome:$("fNome").value.trim()}]}; await rpc("escala_salvar_setor", {p_hospital:S.hosp.id, p_id:x.id, p_nome:x.nome, p_dados:dados, p_ativo:x.ativo, p_por:por()}, "Feriado adicionado."); }
 }
 window.addEventListener("hashchange", () => { const m = location.hash.match(/convite=([0-9a-f]+)/); if (m) telaConvite(m[1]); });
-window.addEventListener("resize", () => document.documentElement.style.setProperty("--hh", $("hdr").offsetHeight + "px"));
+window.addEventListener("resize", () => { setHH(); moverInd(); });
 
 /* início */
 sb.auth.onAuthStateChange(ev => { if (ev === "PASSWORD_RECOVERY") { S.recuperando = true; telaNovaSenha(); } });
