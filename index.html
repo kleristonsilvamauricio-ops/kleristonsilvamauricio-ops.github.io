@@ -53,6 +53,8 @@ header{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:
 .setorPick select option{font-size:15px;font-weight:400}
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
 .chip{font-size:11px;padding:1px 7px;border-radius:9px;background:var(--surface2);color:var(--muted)}
+.chip.afast{background:color-mix(in srgb,var(--oferta) 15%,transparent);color:var(--oferta);font-weight:600;display:inline-flex;align-items:center;gap:4px}
+.chip.afast .afx{border:0;background:none;color:inherit;font-size:14px;line-height:1;cursor:pointer;padding:0 0 0 2px;font-weight:700;opacity:.75}
 .checks{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto}
 .checks label{display:flex;gap:8px;align-items:center;font-size:14px}
 .month{display:flex;align-items:center;gap:4px}
@@ -224,6 +226,9 @@ dialog::backdrop{background:rgba(10,20,30,.45)}
 .stack .btn{padding:11px 14px;font-size:15px}
 #fCoordDev .checks{display:flex;flex-wrap:wrap;gap:6px 16px}
 #fCoordDev .checks label{flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:14px}
+#fAfast .checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;max-height:none}
+#fAfast .checks label{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px;width:auto}
+#fAfast .checks input{width:auto;margin:0}
 .errbox{background:var(--vago-bg);color:var(--vago);border-radius:8px;padding:8px 10px;font-size:13px}
 .okbox{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok);border-radius:8px;padding:8px 10px;font-size:13px}
 .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--surface2);color:var(--muted);margin-left:4px;font-weight:500}
@@ -678,7 +683,7 @@ const S = {
   conta: null, hosp: null, token: "", setorLegado: "", papel: "", coordSetores: [],
   ano: 0, mes: 0, // mes 0-11
   setores: [], set: {}, setor: "", cfg: null,
-  medicos: [], med: {}, fixos: [], plant: {}, trocas: [], log: [],
+  medicos: [], med: {}, fixos: [], plant: {}, trocas: [], log: [], afast: [],
   eu: "", tab: "escala", carregado: false
 };
 const store = { get(k){ try { return localStorage.getItem(k) || ""; } catch(e) { return ""; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e) {} } };
@@ -711,6 +716,7 @@ const diasNoMes = (y,m) => new Date(y, m+1, 0).getDate();
 const nth = s => Math.ceil(parse(s).getDate()/7);
 const dowOf = s => parse(s).getDay();
 const hojeIso = () => isoD(new Date());
+const fmtData = s => s.split("-").reverse().join("/");
 const fmtBR = s => { const d = parse(s); return `${pad(d.getDate())}/${pad(d.getMonth()+1)}`; };
 const ORD = ["","1ª","2ª","3ª","4ª","5ª"];
 function regraTxt(s){ const dw = dowOf(s), n = nth(s); return (dw===0||dw===6) ? `todo ${n}º ${DOW[dw]} do mês` : `toda ${n}ª ${DOW[dw]} do mês`; }
@@ -767,12 +773,16 @@ function fixoDe(s,d,t,v){
   for (const f of S.fixos) if (f.setor_id===s && f.dow===dw && f.nth===n && f.turno===t && f.vaga===v && f.inicio<=d && (!f.fim || f.fim>=d) && (!best || f.inicio>best.inicio)) best = f;
   return best;
 }
+/* afastamento: nas datas informadas os plantões do médico ficam vagos (o fixo continua dele nos meses seguintes) */
+function afastamentoDe(med, d){ return med ? S.afast.find(a => a.medico_id === med && a.inicio <= d && a.fim >= d) || null : null; }
 function efetivo(d,t,v,s){
   s = s || S.setor;
   const p = S.plant[k(s,d,t,v)];
   const fx = fixoDe(s,d,t,v);
-  if (p) return { medico: p.medico_id, ofertado: p.ofertado, fixo: fx && fx.medico_id === p.medico_id ? fx : null };
-  return { medico: fx ? fx.medico_id : null, ofertado: false, fixo: fx };
+  const e = p ? { medico: p.medico_id, ofertado: p.ofertado, fixo: fx && fx.medico_id === p.medico_id ? fx : null }
+              : { medico: fx ? fx.medico_id : null, ofertado: false, fixo: fx };
+  const af = afastamentoDe(e.medico, d);
+  return af ? { medico: null, ofertado: false, fixo: null, afast: af } : e;
 }
 function diasMes(){ const n = diasNoMes(S.ano,S.mes); return Array.from({length:n}, (_,i) => iso(S.ano,S.mes,i+1)); }
 /* setores em que o médico está escalado num dia/turno (todos os setores) */
@@ -816,6 +826,7 @@ async function carregar(){
     S.medicos = D.medicos; S.med = Object.fromEntries(D.medicos.map(x => [x.id, x]));
     S.fixos = D.fixos; S.plant = Object.fromEntries(D.plantoes.map(x => [k(x.setor_id,x.data,x.turno,x.vaga), x]));
     S.trocas = D.trocas; S.log = D.log; S.carregado = true; _fl = feriadosLocais();
+    { const r = await sb.rpc("escala_afastamentos", {p_hospital:D.hospital.id}); S.afast = (!r.error && Array.isArray(r.data)) ? r.data : []; }
     lembrarHosp();
     if (trocou) tempoReal();
     try { await carregarExtras(); } catch(_) {}
@@ -1174,6 +1185,32 @@ function renderHist(){
       <div class="meta">${l.setor_id ? `<span class="chip">${esc(nomeSetor(l.setor_id))}</span> `:""}${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</div></div></div>`; }).join("") || `<div class="empty">Sem alterações ainda.</div>`}</div></div>`;
 }
 
+const MOTIVOS_AFAST = ["Férias","Atestado médico","Licença-maternidade","Licença-paternidade","Congresso ou curso","Luto"];
+function afastChips(med){
+  const hj = hojeIso();
+  return S.afast.filter(a => a.medico_id === med && a.fim >= hj).map(a => `<span class="chip afast" title="Informado por ${esc(a.criado_por||"")}">Afastado ${fmtData(a.inicio)} a ${fmtData(a.fim)} · ${esc(a.motivo)}<button type="button" class="afx" data-rmafast="${a.id}" aria-label="Remover afastamento" title="Remover afastamento">×</button></span>`).join("");
+}
+function informarAfast(m){
+  const hj = hojeIso();
+  $("sheet").innerHTML = `<h3>Informar afastamento</h3><div class="when">${esc(m.nome)}</div>
+    <form class="form" id="fAfast" style="flex-direction:column;align-items:stretch">
+    <fieldset style="border:1px solid var(--line);border-radius:10px;padding:8px 10px"><legend style="font-size:13px;font-weight:600">Motivo</legend><div class="checks">
+      ${MOTIVOS_AFAST.map((x,i) => `<label><input type="radio" name="aMot" value="${esc(x)}" ${i===0?"checked":""}> ${esc(x)}</label>`).join("")}
+      <label><input type="radio" name="aMot" value=""> Outros</label></div>
+      <input id="aOutro" maxlength="100" placeholder="Escreva o motivo" hidden style="margin-top:6px;width:100%"></fieldset>
+    <label>Início<input type="date" id="aIni" required value="${hj}"></label>
+    <label>Fim<input type="date" id="aFim" required value="${hj}"></label>
+    <div class="note">Nas datas do afastamento os plantões deste médico ficam <b>vagos</b> na escala. Os plantões fixos continuam no nome dele nos meses seguintes.</div>
+    <button class="btn primary">Salvar</button></form>`;
+  if (!$("dlg").open) $("dlg").showModal();
+  const f = $("fAfast"), outro = $("aOutro");
+  f.onchange = () => { const ehOutro = f.querySelector('input[name="aMot"]:checked').value === ""; outro.hidden = !ehOutro; outro.required = ehOutro; if (ehOutro) outro.focus(); if ($("aFim").value < $("aIni").value) $("aFim").value = $("aIni").value; };
+  f.onsubmit = async ev => { ev.preventDefault();
+    const sel = f.querySelector('input[name="aMot"]:checked').value; const motivo = (sel || outro.value).trim();
+    if (motivo.length < 2) return toast("Escreva o motivo do afastamento.");
+    if ($("aFim").value < $("aIni").value) return toast("A data de fim não pode ser antes do início.");
+    if (await rpc("escala_afastamento_salvar", {p_medico:m.id, p_inicio:$("aIni").value, p_fim:$("aFim").value, p_motivo:motivo}, "Afastamento salvo. Os plantões dele nessas datas ficaram vagos.")) $("dlg").close(); };
+}
 function renderCoord(){
   const cfg = S.setor ? cfgDe(S.setor) : MODELO;
   const fixosAtivos = S.fixos.filter(f => f.setor_id === S.setor && (!f.fim || f.fim >= iso(S.ano,S.mes,1)));
@@ -1192,8 +1229,8 @@ function renderCoord(){
 
   <div class="card"><h2>Médicos</h2><p class="sub">Você pode cadastrar o médico sem setor e incluir depois. Toque em "Editar" para escolher em quais setores o médico trabalha. Ao sair de um setor ou ser desativado, os plantões fixos dele naquele setor são encerrados a partir deste mês.</p>
     <form class="form" id="fMed"><label>Nome<input id="mNome" required maxlength="80" placeholder="Dra. Ana Souza"></label><label>CRM<input id="mCrm" maxlength="20" inputmode="numeric"></label><label>RQE<input id="mRqe" maxlength="20" inputmode="numeric"></label><label>Especialidade<input id="mEsp" maxlength="60" list="espLista" placeholder="Pediatria"></label><label>Telefone<input id="mTel" maxlength="20" inputmode="tel"></label><label>Setor<select id="mSet"><option value="">Nenhum setor</option>${setoresAtivos().map(x => `<option value="${x.id}" ${x.id===S.setor?"selected":""}>${esc(x.nome)}</option>`).join("")}</select></label><button class="btn primary">Adicionar médico</button></form>
-    <div class="list" style="margin-top:10px">${S.medicos.map(m => `<div class="li"><div class="grow"><span class="dot" style="--h:${hue(m.id)}"></span><b>${esc(m.nome)}</b> <span class="meta">${esc(descMed(m))}${m.telefone ? " · " + esc(m.telefone) : ""}${m.ativo?"":" · inativo"}</span><div class="chips">${nomesSet(m)}</div></div>
-      <button class="btn small" data-ed="${m.id}">Editar</button><button class="btn small ${m.ativo?"danger":""}" data-at="${m.id}">${m.ativo?"Desativar":"Reativar"}</button><button class="btn small danger" data-delmed="${m.id}">Excluir</button></div>`).join("") || `<div class="empty">Cadastre o primeiro médico acima.</div>`}</div></div>
+    <div class="list" style="margin-top:10px">${S.medicos.map(m => `<div class="li"><div class="grow"><span class="dot" style="--h:${hue(m.id)}"></span><b>${esc(m.nome)}</b> <span class="meta">${esc(descMed(m))}${m.telefone ? " · " + esc(m.telefone) : ""}${m.ativo?"":" · inativo"}</span><div class="chips">${nomesSet(m)}${afastChips(m.id)}</div></div>
+      <button class="btn small" data-afast="${m.id}">Informar afastamento</button><button class="btn small" data-ed="${m.id}">Editar</button><button class="btn small ${m.ativo?"danger":""}" data-at="${m.id}">${m.ativo?"Desativar":"Reativar"}</button><button class="btn small danger" data-delmed="${m.id}">Excluir</button></div>`).join("") || `<div class="empty">Cadastre o primeiro médico acima.</div>`}</div></div>
 
   ${temSetor ? `
 
@@ -1261,7 +1298,7 @@ function abrir(d,t,v){
   const e = efetivo(d,t,v); const eu = S.eu; const futuro = d >= hojeIso();
   const c = turno(t);
   let h = `<div><h3>${esc(c.nome)} · ${DOW[dowOf(d)]}, ${fmtBR(d)}</h3><div class="when">${esc(nomeSetor(S.setor))} · ${esc(c.inicio)}–${esc(c.fim)} · ${horasTurno(t)}h${vagas(null,t)>1?" · vaga "+v:""}${feriado(d)?" · "+esc(feriado(d)):""}</div></div>
-    <div class="now">${e.medico ? `Escalado: <b>${esc(nome(e.medico))}</b>${e.ofertado?" · <b style='color:var(--oferta)'>oferecido para repasse</b>":""}` : `<b style="color:var(--vago)">Plantão vago</b>`}
+    <div class="now">${e.medico ? `Escalado: <b>${esc(nome(e.medico))}</b>${e.ofertado?" · <b style='color:var(--oferta)'>oferecido para repasse</b>":""}` : `<b style="color:var(--vago)">Plantão vago</b>${e.afast ? ` <div class="note">${esc(nome(e.afast.medico_id))} está afastado(a) de ${fmtData(e.afast.inicio)} a ${fmtData(e.afast.fim)} · ${esc(e.afast.motivo)}</div>` : ""}`}
     ${e.fixo ? `<div class="note">↻ Fixo: ${esc(regraTxt(d))}</div>`:""}</div>`;
   // ações do plantonista: dependem só de o plantão ser dele (o banco confere de novo)
   const acts = [];
@@ -1276,7 +1313,8 @@ function abrir(d,t,v){
     if (e.ofertado && membro(eu)) acts.push(`<button class="btn primary" data-a="assumirRep">Assumir este plantão (repasse)</button>`);
     acts.push(`<button class="btn" data-a="trocarDele">Solicitar troca</button>`);
   } else if (eu && !e.medico) {
-    if (membro(eu)) {
+    if (afastamentoDe(eu, d)) acts.push(`<div class="note">Você está afastado(a) nesta data.</div>`);
+    else if (membro(eu)) {
       const avisos = conflitos(eu,d,t,v);
       if (avisos.length) acts.push(`<div class="alertbox">Atenção: você ${avisos.join(" e ")}.</div>`);
       acts.push(`<button class="btn primary" data-a="assumir">Ficar com este plantão</button>`);
@@ -1740,6 +1778,10 @@ document.addEventListener("click", async ev => {
   const ir = ev.target.closest("[data-irsetor]"); if (ir) { irSetor(ir.dataset.irsetor); abrirAba("escala"); window.scrollTo(0,0); return; }
   const cl = ev.target.closest("[data-copylink]"); if (cl) return copiar(linkSetor(cl.dataset.copylink), `Link de ${nomeSetor(cl.dataset.copylink)} copiado.`);
   const ar = ev.target.closest("[data-arq]"); if (ar) { const x = S.set[ar.dataset.arq]; await rpc("escala_salvar_setor", {p_hospital:S.hosp.id, p_id:x.id, p_nome:x.nome, p_dados:x.dados, p_ativo:!x.ativo, p_por:por()}, x.ativo ? "Setor arquivado. Ele some da lista dos médicos." : "Setor reativado."); return; }
+  const afb = ev.target.closest("[data-afast]"); if (afb) { informarAfast(S.med[afb.dataset.afast]); return; }
+  const rma = ev.target.closest("[data-rmafast]"); if (rma) { const a = S.afast.find(x => x.id == rma.dataset.rmafast); if (!a) return;
+    confirmar("Remover afastamento", `Remover o afastamento de <b>${esc(nome(a.medico_id))}</b> (${fmtData(a.inicio)} a ${fmtData(a.fim)} · ${esc(a.motivo)})? Os plantões fixos dele nessas datas voltam para o nome dele.`, "Remover",
+      () => rpc("escala_afastamento_excluir", {p_id:a.id}, "Afastamento removido.")); return; }
   const ed = ev.target.closest("[data-ed]"); if (ed) { editarMed(S.med[ed.dataset.ed]); return; }
   const es = ev.target.closest("[data-edset]"); if (es) { editarSetor(S.set[es.dataset.edset]); return; }
   const ds = ev.target.closest("[data-delset]"); if (ds) { const x = S.set[ds.dataset.delset];
