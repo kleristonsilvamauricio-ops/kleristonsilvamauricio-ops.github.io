@@ -783,7 +783,7 @@ function fixoDe(s,d,t,v){
   return best;
 }
 /* afastamento: nas datas informadas os plantões do médico ficam vagos (o fixo continua dele nos meses seguintes) */
-function afastamentoDe(med, d){ return med ? S.afast.find(a => a.medico_id === med && a.inicio <= d && a.fim >= d) || null : null; }
+function afastamentoDe(med, d){ return med ? S.afast.find(a => a.medico_id === med && a.status !== "aguardando" && a.inicio <= d && a.fim >= d) || null : null; }
 function efetivo(d,t,v,s){
   s = s || S.setor;
   const p = S.plant[k(s,d,t,v)];
@@ -1216,7 +1216,7 @@ function renderAfastMed(){
   const box = $("p-afast"); if (!S.eu) { box.innerHTML = ""; return; }
   if (!$("fAfMed")) {
     const hj = hojeIso();
-    box.innerHTML = `<div class="card"><h2>Informar afastamento</h2><p class="sub">Avise a coordenação quando precisar se afastar. Nas datas informadas os seus plantões ficam <b>vagos</b> na escala para os colegas assumirem. Os seus plantões fixos continuam no seu nome nos meses seguintes.</p>
+    box.innerHTML = `<div class="card"><h2>Informar afastamento</h2><p class="sub">Avise a coordenação quando precisar se afastar. Depois que a coordenação der ciência, os seus plantões nas datas informadas ficam <b>vagos</b> na escala para os colegas assumirem. Os seus plantões fixos continuam no seu nome nos meses seguintes.</p>
       <form class="form" id="fAfMed" style="flex-direction:column;align-items:stretch;max-width:560px">
       <fieldset style="border:1px solid var(--line);border-radius:10px;padding:8px 10px"><legend style="font-size:13px;font-weight:600">Motivo</legend><div class="checks">
         ${MOTIVOS_AFAST.map((x,i) => `<label><input type="radio" name="amMot" value="${esc(x)}" ${i===0?"checked":""}> ${esc(x)}</label>`).join("")}
@@ -1290,7 +1290,7 @@ function renderCoord(){
   const linhaCad = x => `<div class="li"><div class="grow"><b>${esc(x.medico_nome || x.nome)}</b> <span class="chip">${esc(x.setor_nome || "")}</span><div class="meta">login: ${esc(loginDe(x.email))} · pedido em ${new Date(x.criado_em).toLocaleDateString("pt-BR")}</div></div>`;
   const afPend = afastAguardando();
   $("p-coord").innerHTML = `
-  ${afPend.length ? `<div class="card"><h2>Afastamentos aguardando ciência</h2><p class="sub">Afastamentos informados pelos próprios médicos. Os plantões deles nessas datas já estão vagos na escala. Confira o documento e toque em "Ciente".</p>
+  ${afPend.length ? `<div class="card"><h2>Afastamentos aguardando ciência</h2><p class="sub">Afastamentos informados pelos próprios médicos. Confira o documento e toque em "Ciente". Só depois disso os plantões deles nessas datas ficam vagos na escala.</p>
     <div class="list">${afPend.map(a => `<div class="li"><div class="grow"><div class="chips">${afastItem(a, true)}</div></div></div>`).join("")}</div></div>` : ""}
   <div class="card"><h2>Aprovar cadastros</h2><p class="sub">Plantonistas que criaram a conta pelo link do setor. Confira se o nome escolhido é mesmo da pessoa antes de aprovar. Só depois de aprovado o plantonista vê a escala.</p>
     <div class="list">${pend.map(x => linhaCad(x) + `<button class="btn small primary" data-aprovar="${x.id}">Aprovar</button><button class="btn small danger" data-recusar="${x.id}" data-nome="${esc(x.medico_nome || x.nome)}">Recusar</button></div>`).join("") || `<div class="empty">Nenhum cadastro aguardando aprovação.</div>`}</div>
@@ -1851,7 +1851,7 @@ document.addEventListener("click", async ev => {
   const cl = ev.target.closest("[data-copylink]"); if (cl) return copiar(linkSetor(cl.dataset.copylink), `Link de ${nomeSetor(cl.dataset.copylink)} copiado.`);
   const ar = ev.target.closest("[data-arq]"); if (ar) { const x = S.set[ar.dataset.arq]; await rpc("escala_salvar_setor", {p_hospital:S.hosp.id, p_id:x.id, p_nome:x.nome, p_dados:x.dados, p_ativo:!x.ativo, p_por:por()}, x.ativo ? "Setor arquivado. Ele some da lista dos médicos." : "Setor reativado."); return; }
   const afd = ev.target.closest("[data-afdoc]"); if (afd) { abrirDocAfast(afd.dataset.afdoc); return; }
-  const afc = ev.target.closest("[data-afciente]"); if (afc) { afc.disabled = true; await rpc("escala_afastamento_ciente", {p_id:+afc.dataset.afciente}, "Pronto: coordenação ciente."); return; }
+  const afc = ev.target.closest("[data-afciente]"); if (afc) { afc.disabled = true; await rpc("escala_afastamento_ciente", {p_id:+afc.dataset.afciente}, "Pronto: coordenação ciente. Os plantões do médico nessas datas ficaram vagos."); return; }
   const afb = ev.target.closest("[data-afast]"); if (afb) { informarAfast(S.med[afb.dataset.afast]); return; }
   const rma = ev.target.closest("[data-rmafast]"); if (rma) { const a = S.afast.find(x => x.id == rma.dataset.rmafast); if (!a) return;
     confirmar(a.medico_id === S.eu && a.status === "aguardando" ? "Cancelar afastamento" : "Remover afastamento", `${a.medico_id === S.eu ? "Cancelar o seu afastamento" : `Remover o afastamento de <b>${esc(nome(a.medico_id))}</b>`} (${fmtData(a.inicio)} a ${fmtData(a.fim)} · ${esc(a.motivo)})? Os plantões fixos nessas datas voltam para o nome ${a.medico_id === S.eu ? "seu" : "dele"}.`, "Remover",
