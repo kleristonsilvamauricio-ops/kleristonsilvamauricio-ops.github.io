@@ -54,6 +54,13 @@ header{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
 .chip{font-size:11px;padding:1px 7px;border-radius:9px;background:var(--surface2);color:var(--muted)}
 .chip.afast{background:color-mix(in srgb,var(--oferta) 15%,transparent);color:var(--oferta);font-weight:600;display:inline-flex;align-items:center;gap:4px}
+.afitem{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px}
+.afitem .btn.small{padding:2px 9px;font-size:12px;min-height:0}
+.chip.afwait{background:color-mix(in srgb,var(--vago) 13%,transparent);color:var(--vago);font-weight:600}
+.chip.afok{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok);font-weight:600}
+#fAfMed .checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;max-height:none}
+#fAfMed .checks label{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px;width:auto}
+#fAfMed .checks input{width:auto;margin:0}
 .chip.afast .afx{border:0;background:none;color:inherit;font-size:14px;line-height:1;cursor:pointer;padding:0 0 0 2px;font-weight:700;opacity:.75}
 .checks{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto}
 .checks label{display:flex;gap:8px;align-items:center;font-size:14px}
@@ -594,6 +601,7 @@ dialog.dlg-video{max-width:min(440px,calc(100vw - 24px))}
       <button role="tab" data-tab="vagas"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16h.01"/></svg><span class="tl">Vagas abertas</span> <span class="badge" id="bVagas" hidden></span></button>
       <button role="tab" data-tab="horas"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span class="tl">Horas</span></button>
       <button role="tab" data-tab="trocas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg><span class="tl">Trocas</span> <span class="badge" id="bTrocas" hidden></span></button>
+      <button role="tab" data-tab="afast" id="tabAfast" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg><span class="tl">Informar afastamento</span></button>
       <button role="tab" data-tab="historico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><path d="M3.5 3.5v5h5M12 8v4l3 2"/></svg><span class="tl">Histórico</span></button>
       <button role="tab" data-tab="coord" id="tabCoord" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span class="tl">Coordenação</span> <span class="badge" id="bCad" hidden></span></button>
       <button role="tab" data-tab="dev" id="tabDev" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-5 4 5 4M16 8l5 4-5 4M14 4l-4 16"/></svg><span class="tl">Desenvolvedor</span></button>
@@ -653,6 +661,7 @@ dialog.dlg-video{max-width:min(440px,calc(100vw - 24px))}
   <section id="p-horas" hidden></section>
   <section id="p-trocas" hidden></section>
   <section id="p-historico" hidden></section>
+  <section id="p-afast" hidden></section>
   <section id="p-coord" hidden></section>
   <section id="p-dev" hidden></section>
 </main>
@@ -1005,10 +1014,10 @@ function render(){
   mostrarApp();
   $("modoLbl").textContent = ehDev() ? "Desenvolvedor · escala médica" : S.coord ? "Coordenação · escala médica" : "Escala médica";
   $("mesLbl").textContent = `${MESES[S.mes]} ${S.ano}`;
-  $("baixarPag").hidden = !(S.setor && (S.coord || ehDev())); $("tabCoord").hidden = !S.coord; $("tabMeus").hidden = !S.eu; $("tabDev").hidden = !ehDev();
+  $("baixarPag").hidden = !(S.setor && (S.coord || ehDev())); $("tabCoord").hidden = !S.coord; $("tabMeus").hidden = !S.eu; $("tabAfast").hidden = !S.eu; $("tabDev").hidden = !ehDev();
   if (!S.coord && S.tab === "coord") abrirAba("escala");
   if (!ehDev() && S.tab === "dev") abrirAba("escala");
-  if (!S.eu && S.tab === "meus") abrirAba("escala");
+  if (!S.eu && (S.tab === "meus" || S.tab === "afast")) abrirAba("escala");
   if (!S._animou) { S._animou = true; pulso(); }
   requestAnimationFrame(moverInd);
   // hospital: lista da conta (coordenação) ou hospitais já abertos neste aparelho (médico)
@@ -1032,7 +1041,7 @@ function render(){
     if (ehDev()) { renderDev(); abrirAba("dev"); }
     return;
   }
-  renderEscala(); renderMeus(); renderVagas(); renderHoras(); renderTrocas(); renderHist(); if (S.coord) renderCoord(); if (ehDev()) renderDev();
+  renderEscala(); renderMeus(); renderVagas(); renderHoras(); renderTrocas(); renderHist(); renderAfastMed(); if (S.coord) renderCoord(); if (ehDev()) renderDev();
   setHH();
 }
 
@@ -1186,9 +1195,69 @@ function renderHist(){
 }
 
 const MOTIVOS_AFAST = ["Férias","Atestado médico","Licença-maternidade","Licença-paternidade","Congresso ou curso","Luto"];
+const afastAguardando = () => S.coordSetores.length ? S.afast.filter(a => a.status === "aguardando") : [];
+function afastItem(a, comNome){
+  const st = a.pelo_medico ? (a.status === "aguardando" ? `<span class="chip afwait">Aguardando ciência</span>` : `<span class="chip afok" title="${esc(a.ciente_por||"")}">Coordenação ciente</span>`) : "";
+  return `<span class="afitem"><span class="chip afast" title="Informado por ${esc(a.criado_por||"")}">${comNome ? esc(nome(a.medico_id)) + " · " : ""}Afastado ${fmtData(a.inicio)} a ${fmtData(a.fim)} · ${esc(a.motivo)}<button type="button" class="afx" data-rmafast="${a.id}" aria-label="Remover afastamento" title="Remover afastamento">×</button></span>${st}${a.doc_path ? `<button type="button" class="btn small" data-afdoc="${a.id}">Ver documento</button>` : a.pelo_medico ? `<span class="chip">sem documento</span>` : ""}${a.status === "aguardando" ? `<button type="button" class="btn small primary" data-afciente="${a.id}">Ciente</button>` : ""}</span>`;
+}
 function afastChips(med){
   const hj = hojeIso();
-  return S.afast.filter(a => a.medico_id === med && a.fim >= hj).map(a => `<span class="chip afast" title="Informado por ${esc(a.criado_por||"")}">Afastado ${fmtData(a.inicio)} a ${fmtData(a.fim)} · ${esc(a.motivo)}<button type="button" class="afx" data-rmafast="${a.id}" aria-label="Remover afastamento" title="Remover afastamento">×</button></span>`).join("");
+  return S.afast.filter(a => a.medico_id === med && (a.fim >= hj || a.status === "aguardando")).map(a => afastItem(a)).join("");
+}
+async function abrirDocAfast(id){
+  const a = S.afast.find(x => x.id == id); if (!a || !a.doc_path) return;
+  const w = window.open("", "_blank");
+  const { data, error } = await sb.storage.from("afastamentos").createSignedUrl(a.doc_path, 600);
+  if (error || !data) { if (w) w.close(); return toast("Não foi possível abrir o documento."); }
+  if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
+}
+/* aba do médico: informar o próprio afastamento (vai para a coordenação dar ciência) */
+function renderAfastMed(){
+  const box = $("p-afast"); if (!S.eu) { box.innerHTML = ""; return; }
+  if (!$("fAfMed")) {
+    const hj = hojeIso();
+    box.innerHTML = `<div class="card"><h2>Informar afastamento</h2><p class="sub">Avise a coordenação quando precisar se afastar. Nas datas informadas os seus plantões ficam <b>vagos</b> na escala para os colegas assumirem. Os seus plantões fixos continuam no seu nome nos meses seguintes.</p>
+      <form class="form" id="fAfMed" style="flex-direction:column;align-items:stretch;max-width:560px">
+      <fieldset style="border:1px solid var(--line);border-radius:10px;padding:8px 10px"><legend style="font-size:13px;font-weight:600">Motivo</legend><div class="checks">
+        ${MOTIVOS_AFAST.map((x,i) => `<label><input type="radio" name="amMot" value="${esc(x)}" ${i===0?"checked":""}> ${esc(x)}</label>`).join("")}
+        <label><input type="radio" name="amMot" value=""> Outros</label></div>
+        <input id="amOutro" maxlength="100" placeholder="Escreva o motivo" hidden style="margin-top:6px;width:100%"></fieldset>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><label style="flex:1 1 160px">Início<input type="date" id="amIni" required value="${hj}"></label><label style="flex:1 1 160px">Fim<input type="date" id="amFim" required value="${hj}"></label></div>
+      <label>Documento (atestado, declaração…) · opcional<input type="file" id="amDoc" accept="application/pdf,image/*"></label>
+      <div class="note">PDF ou foto, até 10 MB. Só você e a coordenação conseguem abrir o documento.</div>
+      <button class="btn primary" id="amBtn">Informar coordenação</button></form></div>
+      <div class="card"><h2>Meus afastamentos</h2><div class="list" id="afMedLista"></div></div>`;
+    const f = $("fAfMed"), outro = $("amOutro");
+    f.onchange = () => { const ehOutro = f.querySelector('input[name="amMot"]:checked').value === ""; outro.hidden = !ehOutro; outro.required = ehOutro; if ($("amFim").value < $("amIni").value) $("amFim").value = $("amIni").value; };
+    f.onsubmit = enviarAfastMed;
+  }
+  const meus = S.afast.filter(a => a.medico_id === S.eu).sort((a,b) => b.inicio.localeCompare(a.inicio));
+  $("afMedLista").innerHTML = meus.map(a => `<div class="li"><div class="grow"><b>${esc(a.motivo || "")}</b> <span class="meta">${fmtData(a.inicio)} a ${fmtData(a.fim)}</span>
+      <div class="chips" style="align-items:center;gap:6px;margin-top:6px">${a.doc_path ? `<button type="button" class="btn small" data-afdoc="${a.id}">Ver documento</button>` : `<span class="chip">sem documento</span>`}
+      ${a.status === "aguardando" ? `<span class="chip afwait">Aguardando ciência da coordenação</span>` : `<span class="chip afok">${a.pelo_medico ? "Coordenação ciente" : "Informado pela coordenação"}</span>`}</div></div>
+      ${a.status === "aguardando" ? `<button class="btn small danger" data-rmafast="${a.id}">Cancelar</button>` : ""}</div>`).join("") || `<div class="empty">Nenhum afastamento informado.</div>`;
+}
+async function enviarAfastMed(ev){
+  ev.preventDefault();
+  const f = $("fAfMed"), btn = $("amBtn");
+  const sel = f.querySelector('input[name="amMot"]:checked').value; const motivo = (sel || $("amOutro").value).trim();
+  const ini = $("amIni").value, fim = $("amFim").value, arq = $("amDoc").files[0];
+  if (motivo.length < 2) return toast("Escreva o motivo do afastamento.");
+  if (!ini || !fim) return toast("Informe a data de início e a data de fim.");
+  if (fim < ini) return toast("A data de fim não pode ser antes do início.");
+  if (arq && arq.size > 10*1024*1024) return toast("O documento passa de 10 MB. Envie um arquivo menor ou uma foto.");
+  btn.disabled = true; btn.textContent = arq ? "Enviando documento…" : "Enviando…";
+  try {
+    let path = null;
+    if (arq) {
+      const ext = ((arq.name.match(/\.([a-z0-9]{2,5})$/i) || [])[1] || (arq.type.split("/")[1] || "bin")).toLowerCase();
+      path = `${S.hosp.id}/${S.eu}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.${ext}`;
+      const up = await sb.storage.from("afastamentos").upload(path, arq, {contentType: arq.type || undefined, upsert:false});
+      if (up.error) { toast(/bucket|not found/i.test(up.error.message) ? "Envio de documentos ainda não ativado no banco." : "Não foi possível enviar o documento: " + up.error.message); return; }
+    }
+    const ok = await rpc("escala_afastamento_informar", {p_hospital:S.hosp.id, p_inicio:ini, p_fim:fim, p_motivo:motivo, p_doc_path:path, p_doc_nome: arq ? arq.name : null}, "Afastamento enviado. Aguardando ciência da coordenação.");
+    if (ok !== false) { f.reset(); $("amOutro").hidden = true; $("amIni").value = $("amFim").value = hojeIso(); }
+  } finally { btn.disabled = false; btn.textContent = "Informar coordenação"; }
 }
 function informarAfast(m){
   const hj = hojeIso();
@@ -1219,7 +1288,10 @@ function renderCoord(){
   const cads = (S.cadastros || []).filter(x => x.hospital_id === S.hosp.id);
   const pend = cads.filter(x => x.status === "pendente"), aprov = cads.filter(x => x.status === "aprovado");
   const linhaCad = x => `<div class="li"><div class="grow"><b>${esc(x.medico_nome || x.nome)}</b> <span class="chip">${esc(x.setor_nome || "")}</span><div class="meta">login: ${esc(loginDe(x.email))} · pedido em ${new Date(x.criado_em).toLocaleDateString("pt-BR")}</div></div>`;
+  const afPend = afastAguardando();
   $("p-coord").innerHTML = `
+  ${afPend.length ? `<div class="card"><h2>Afastamentos aguardando ciência</h2><p class="sub">Afastamentos informados pelos próprios médicos. Os plantões deles nessas datas já estão vagos na escala. Confira o documento e toque em "Ciente".</p>
+    <div class="list">${afPend.map(a => `<div class="li"><div class="grow"><div class="chips">${afastItem(a, true)}</div></div></div>`).join("")}</div></div>` : ""}
   <div class="card"><h2>Aprovar cadastros</h2><p class="sub">Plantonistas que criaram a conta pelo link do setor. Confira se o nome escolhido é mesmo da pessoa antes de aprovar. Só depois de aprovado o plantonista vê a escala.</p>
     <div class="list">${pend.map(x => linhaCad(x) + `<button class="btn small primary" data-aprovar="${x.id}">Aprovar</button><button class="btn small danger" data-recusar="${x.id}" data-nome="${esc(x.medico_nome || x.nome)}">Recusar</button></div>`).join("") || `<div class="empty">Nenhum cadastro aguardando aprovação.</div>`}</div>
     ${aprov.length ? `<details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px;color:var(--muted)">Plantonistas com acesso (${aprov.length})</summary><div class="list" style="margin-top:8px">${aprov.map(x => linhaCad(x) + `<button class="btn small" data-linksenha="${x.id}" data-nome="${esc(x.medico_nome || x.nome)}">Link de nova senha</button><button class="btn small danger" data-desativar="${x.id}" data-nome="${esc(x.medico_nome || x.nome)}">Tirar acesso</button></div>`).join("")}</div></details>` : ""}</div>
@@ -1288,7 +1360,7 @@ async function carregarExtras(){
     S.coordSetores.length ? sb.rpc("escala_cadastros") : Promise.resolve({data:[]}),
     ehDev() ? sb.rpc("escala_dev_painel") : Promise.resolve({data:null})]);
   S.cadastros = c.data || []; S.devp = d.data || null;
-  const n = S.cadastros.filter(x => x.status === "pendente" && x.hospital_id === (S.hosp && S.hosp.id)).length;
+  const n = S.cadastros.filter(x => x.status === "pendente" && x.hospital_id === (S.hosp && S.hosp.id)).length + afastAguardando().length;
   const b = $("bCad"); b.textContent = n; b.hidden = !n;
 }
 async function devRecarregar(msg){ if (msg) toast(msg); await carregarConta(); await carregar(); }
@@ -1298,7 +1370,7 @@ function abrir(d,t,v){
   const e = efetivo(d,t,v); const eu = S.eu; const futuro = d >= hojeIso();
   const c = turno(t);
   let h = `<div><h3>${esc(c.nome)} · ${DOW[dowOf(d)]}, ${fmtBR(d)}</h3><div class="when">${esc(nomeSetor(S.setor))} · ${esc(c.inicio)}–${esc(c.fim)} · ${horasTurno(t)}h${vagas(null,t)>1?" · vaga "+v:""}${feriado(d)?" · "+esc(feriado(d)):""}</div></div>
-    <div class="now">${e.medico ? `Escalado: <b>${esc(nome(e.medico))}</b>${e.ofertado?" · <b style='color:var(--oferta)'>oferecido para repasse</b>":""}` : `<b style="color:var(--vago)">Plantão vago</b>${e.afast ? ` <div class="note">${esc(nome(e.afast.medico_id))} está afastado(a) de ${fmtData(e.afast.inicio)} a ${fmtData(e.afast.fim)} · ${esc(e.afast.motivo)}</div>` : ""}`}
+    <div class="now">${e.medico ? `Escalado: <b>${esc(nome(e.medico))}</b>${e.ofertado?" · <b style='color:var(--oferta)'>oferecido para repasse</b>":""}` : `<b style="color:var(--vago)">Plantão vago</b>${e.afast ? ` <div class="note">${esc(nome(e.afast.medico_id))} está afastado(a) de ${fmtData(e.afast.inicio)} a ${fmtData(e.afast.fim)}${e.afast.motivo ? " · " + esc(e.afast.motivo) : ""}</div>` : ""}`}
     ${e.fixo ? `<div class="note">↻ Fixo: ${esc(regraTxt(d))}</div>`:""}</div>`;
   // ações do plantonista: dependem só de o plantão ser dele (o banco confere de novo)
   const acts = [];
@@ -1778,9 +1850,11 @@ document.addEventListener("click", async ev => {
   const ir = ev.target.closest("[data-irsetor]"); if (ir) { irSetor(ir.dataset.irsetor); abrirAba("escala"); window.scrollTo(0,0); return; }
   const cl = ev.target.closest("[data-copylink]"); if (cl) return copiar(linkSetor(cl.dataset.copylink), `Link de ${nomeSetor(cl.dataset.copylink)} copiado.`);
   const ar = ev.target.closest("[data-arq]"); if (ar) { const x = S.set[ar.dataset.arq]; await rpc("escala_salvar_setor", {p_hospital:S.hosp.id, p_id:x.id, p_nome:x.nome, p_dados:x.dados, p_ativo:!x.ativo, p_por:por()}, x.ativo ? "Setor arquivado. Ele some da lista dos médicos." : "Setor reativado."); return; }
+  const afd = ev.target.closest("[data-afdoc]"); if (afd) { abrirDocAfast(afd.dataset.afdoc); return; }
+  const afc = ev.target.closest("[data-afciente]"); if (afc) { afc.disabled = true; await rpc("escala_afastamento_ciente", {p_id:+afc.dataset.afciente}, "Pronto: coordenação ciente."); return; }
   const afb = ev.target.closest("[data-afast]"); if (afb) { informarAfast(S.med[afb.dataset.afast]); return; }
   const rma = ev.target.closest("[data-rmafast]"); if (rma) { const a = S.afast.find(x => x.id == rma.dataset.rmafast); if (!a) return;
-    confirmar("Remover afastamento", `Remover o afastamento de <b>${esc(nome(a.medico_id))}</b> (${fmtData(a.inicio)} a ${fmtData(a.fim)} · ${esc(a.motivo)})? Os plantões fixos dele nessas datas voltam para o nome dele.`, "Remover",
+    confirmar(a.medico_id === S.eu && a.status === "aguardando" ? "Cancelar afastamento" : "Remover afastamento", `${a.medico_id === S.eu ? "Cancelar o seu afastamento" : `Remover o afastamento de <b>${esc(nome(a.medico_id))}</b>`} (${fmtData(a.inicio)} a ${fmtData(a.fim)} · ${esc(a.motivo)})? Os plantões fixos nessas datas voltam para o nome ${a.medico_id === S.eu ? "seu" : "dele"}.`, "Remover",
       () => rpc("escala_afastamento_excluir", {p_id:a.id}, "Afastamento removido.")); return; }
   const ed = ev.target.closest("[data-ed]"); if (ed) { editarMed(S.med[ed.dataset.ed]); return; }
   const es = ev.target.closest("[data-edset]"); if (es) { editarSetor(S.set[es.dataset.edset]); return; }
