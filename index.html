@@ -957,10 +957,10 @@ async function telaCadastro(refazer, setorEsc){
   mostrarFora(`<div class="card"><h1>${refazer ? "Escolher meu nome" : "Criar cadastro"}</h1><p class="sub">${esc(info.hospital)}</p>
     <form class="stack" id="fCadastro" data-refazer="${refazer ? "1" : ""}"><div id="cdErr"></div>
       <label>Setor<select id="cdSetor" required>${setorOk ? "" : `<option value="">— escolha o setor —</option>`}${sets.map(x => `<option value="${x.id}" ${x.id === setorOk ? "selected" : ""}>${esc(x.nome)}</option>`).join("")}</select></label>
-      <label>Seu nome na lista de plantonistas<select id="cdMed" required><option value="">— escolha o seu nome —</option>${meds.map(m => `<option value="${m.id}">${esc(m.nome)}</option>`).join("")}</select></label>
+      <label>Seu nome na lista de plantonistas<select id="cdMed" required><option value="">— escolha o seu nome —</option>${meds.map(m => `<option value="${m.id}" data-login="${esc(m.login || sugestaoLogin(m.nome))}">${esc(m.nome)}</option>`).join("")}</select></label>
       ${setorOk && !meds.length ? `<p class="note" style="margin:0">Nenhum nome disponível neste setor. Peça à coordenação para cadastrar o seu nome na escala.</p>` : ""}
       ${refazer ? "" : `<label>Crie seu login ou use seu e-mail<input id="cdEmail" type="text" required maxlength="80" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: ana.souza ou ana@gmail.com"></label>
-      <p class="note" style="margin:-4px 0 0">É com ele que você entra. Login: letras sem acento, números, ponto ou traço, sem espaços. Se usar e-mail, poderá receber o link de "Esqueci minha senha" por e-mail.</p>
+      <p class="note" style="margin:-4px 0 0">Ao escolher o seu nome, sugerimos o seu primeiro nome como login. Pode trocar se quiser. É com ele que você entra. Login: letras sem acento, números, ponto ou traço, sem espaços. Se usar e-mail, poderá receber o link de "Esqueci minha senha" por e-mail.</p>
       <label>Senha (mínimo 6 caracteres)<input id="cdS1" type="password" required minlength="6" autocomplete="new-password"></label>
       <label>Confirme a senha<input id="cdS2" type="password" required minlength="6" autocomplete="new-password"></label>`}
       <button class="btn primary">${refazer ? "Enviar para aprovação" : "Criar cadastro"}</button>
@@ -968,6 +968,14 @@ async function telaCadastro(refazer, setorEsc){
     <p style="margin:12px 0 0"><button class="linkbtn" data-a2="${refazer ? "sair" : "voltarLogin"}">${refazer ? "Sair" : "Já tenho cadastro: entrar"}</button></p></div>`);
   $("cdSetor").onchange = () => telaCadastro(refazer, $("cdSetor").value);
   const lg = $("cdEmail"); if (lg) lg.oninput = () => { const v = limpaLogin(lg.value); if (v !== lg.value) lg.value = v; };
+  // sugestão de login = primeiro nome (o médico pode trocar); só preenche se ele ainda não digitou outro
+  const cm = $("cdMed"); if (lg && cm) { let sug = ""; cm.onchange = () => {
+    const o = cm.selectedOptions[0], nova = (o && o.dataset.login) || "";
+    if (!lg.value || lg.value === sug) lg.value = nova; sug = nova; }; }
+}
+function sugestaoLogin(nome){ // reserva, caso o servidor não mande a sugestão
+  const w = String(nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z ]/g, "").split(/\s+/).filter(Boolean);
+  return w[0] || "";
 }
 function telaEsqueci(){
   const salvo = loginSalvo(); const em = salvo && !salvo.email.endsWith(DOMINIO) ? salvo.email : "";
