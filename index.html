@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Escala de Plantões</title>
+<!-- Aplicativo instalável no celular (sem start_url: o app abre no mesmo link ?h= do setor em que foi instalado) -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#243766">
+<link rel="icon" type="image/png" href="icones/favicon.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Escala">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Instrument+Serif:ital@1&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
@@ -2028,6 +2037,173 @@ sb.auth.onAuthStateChange(ev => { if (ev === "PASSWORD_RECOVERY") { S.recuperand
   if (S.recuperando) return;
   if (!S.conta) return telaLogin();
   telaConta();
+})();
+</script>
+<!-- ===== Instalar como aplicativo (celular) ===== -->
+<style>
+#instPill{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;align-items:center;gap:8px;
+  background:linear-gradient(135deg,#5b8cff,#2f5bea);color:#fff;border:0;border-radius:999px;padding:11px 16px 11px 12px;font:700 15px var(--f-body,system-ui);
+  box-shadow:0 10px 26px -8px rgba(20,40,120,.75);animation:instEntra .5s var(--ease,ease) both}
+#instPill img{width:26px;height:26px;border-radius:7px}
+#instPill .ix{margin-left:2px;opacity:.8;font-size:18px;line-height:1;padding:0 2px}
+@keyframes instEntra{from{transform:translateY(30px);opacity:0}}
+#instFundo{position:fixed;inset:0;z-index:70;background:rgba(6,14,40,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center}
+#instCaixa{width:min(520px,100%);max-height:92vh;overflow:auto;background:var(--surface,#fff);color:var(--ink,#111);border-radius:22px 22px 0 0;
+  padding:20px 18px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.3);animation:instSobe .35s var(--ease,ease) both;font-family:var(--f-body,system-ui)}
+@media (min-width:700px){#instFundo{align-items:center}#instCaixa{border-radius:22px}}
+@keyframes instSobe{from{transform:translateY(60px);opacity:0}}
+#instCaixa .it{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+#instCaixa .it img{width:56px;height:56px;border-radius:14px;box-shadow:0 4px 12px rgba(30,60,160,.3)}
+#instCaixa h2{margin:0;font-size:20px;line-height:1.2}
+#instCaixa .sub{margin:2px 0 0;color:var(--muted,#555);font-size:14px}
+#instCaixa ol{list-style:none;margin:14px 0 6px;padding:0;display:flex;flex-direction:column;gap:10px}
+#instCaixa li{display:flex;gap:12px;align-items:center;background:var(--surface2,#eef);border-radius:14px;padding:11px 12px;font-size:16px;line-height:1.35}
+#instCaixa li .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--accent,#2f5bea);color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px}
+#instCaixa li .ic{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:9px;background:var(--surface,#fff);border:1px solid var(--line,#ccd);color:#0a84ff}
+#instCaixa li .ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#instCaixa li b{font-weight:800}
+#instCaixa .bts{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+#instCaixa .bts button{border-radius:14px;padding:14px;font:700 16px var(--f-body,system-ui);border:1px solid var(--line,#ccd);background:var(--surface,#fff);color:var(--ink,#111)}
+#instCaixa .bts .pri{background:linear-gradient(135deg,#5b8cff,#2f5bea);color:#fff;border-color:transparent;font-size:17px}
+#instCaixa .obs{font-size:13px;color:var(--muted,#555);margin:10px 2px 0}
+#instSeta{position:fixed;z-index:71;width:64px;height:64px;pointer-events:none;color:#fff;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5));animation:instPula 1s ease-in-out infinite alternate}
+#instSeta svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#instSeta.baixo{bottom:calc(4px + env(safe-area-inset-bottom,0px))}
+#instSeta.cima{top:4px;transform:rotate(180deg)}
+@keyframes instPula{to{translate:0 10px}}
+#instSeta.cima{animation-name:instPulaC}@keyframes instPulaC{to{translate:0 -10px}}
+#instLembra{position:fixed;z-index:71;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top,0px));background:rgba(10,22,66,.94);color:#fff;border-radius:16px;padding:12px 40px 12px 14px;
+  font:500 15px/1.55 var(--f-body,system-ui);box-shadow:0 10px 30px rgba(0,0,0,.35);animation:instEntra .4s var(--ease,ease) both}
+#instLembra button{position:absolute;right:6px;top:6px;background:none;border:0;color:#fff;font-size:22px;width:32px;height:32px}
+@media print{#instPill,#instFundo,#instSeta,#instLembra{display:none!important}}
+</style>
+<script>
+/* Convida o médico a instalar a escala como aplicativo.
+   Android: usa o pedido de instalação do próprio Chrome.
+   iPhone/iPad: a Apple não deixa o site instalar sozinho, então mostramos o passo a passo com seta. */
+(function(){
+  const ua = navigator.userAgent || "";
+  const iPad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const iOS = /iPhone|iPod/.test(ua) || iPad;
+  const android = /Android/i.test(ua);
+  const instalado = () => window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: fullscreen)").matches || navigator.standalone === true;
+  const dentroDeApp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|; wv\)|GSA\//.test(ua);       // navegador embutido (Instagram, Facebook...)
+  const iosOutro = iOS && /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);                        // Chrome/Firefox/Edge no iPhone
+  const safariVer = +((ua.match(/Version\/(\d+)/) || [])[1] || 0);
+  const IC = "icones/icone-192.png";
+  const svg = {
+    comp: '<svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>',
+    pts: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></svg>',
+    ptsV: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="19" r="1.3" fill="currentColor"/></svg>',
+    mais: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>',
+    ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    tela: '<svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>',
+    seta: '<svg viewBox="0 0 24 24"><path d="M12 3v17M5 13l7 7 7-7"/></svg>'
+  };
+  let pedido = null;   // pedido de instalação guardado (Android)
+  const ADIA = "escala_inst_adiado";
+  const adiado = () => { try { return Date.now() - (+localStorage.getItem(ADIA) || 0) < 3*864e5; } catch(e) { return false; } };
+  const adiar = () => { try { localStorage.setItem(ADIA, Date.now()); } catch(e) {} };
+
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedido = e; if (!instalado()) pilula(); });
+  window.addEventListener("appinstalled", () => { pedido = null; fechar(); tirarPilula(); });
+
+  const celular = iOS || android;
+  if (instalado() || !celular) return;
+
+  function pilula(){
+    if (instalado() || document.getElementById("instPill")) return;
+    const b = document.createElement("button");
+    b.id = "instPill"; b.type = "button";
+    b.innerHTML = `<img src="${IC}" alt=""> Instalar aplicativo <span class="ix" role="button" aria-label="Esconder">×</span>`;
+    b.onclick = ev => { if (ev.target.classList.contains("ix")) { ev.stopPropagation(); adiar(); tirarPilula(); return; } abrir(); };
+    document.body.appendChild(b);
+  }
+  function tirarPilula(){ const b = document.getElementById("instPill"); if (b) b.remove(); }
+  function fechar(){ ["instFundo","instSeta","instLembra"].forEach(id => { const x = document.getElementById(id); if (x) x.remove(); }); }
+  function passos(lista){ return `<ol>${lista.map((p,i) => `<li><span class="n">${i+1}</span>${p[0] ? `<span class="ic">${svg[p[0]]}</span>` : ""}<span>${p[1]}</span></li>`).join("")}</ol>`; }
+  function seta(onde, ladoDir){
+    const s = document.createElement("div"); s.id = "instSeta"; s.className = onde; s.innerHTML = svg.seta;
+    if (ladoDir === "dir") s.style.right = "10px"; else if (ladoDir === "esq") s.style.left = "10px"; else { s.style.left = "50%"; s.style.marginLeft = "-32px"; }
+    document.body.appendChild(s);
+  }
+  function copiar(){
+    const t = location.href;
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(
+      () => alertaCurto("Link copiado. Abra o " + (iOS ? "Safari" : "Chrome") + ", toque na barra de endereço e cole."),
+      () => { window.prompt("Copie este link e abra no " + (iOS ? "Safari" : "Chrome") + ":", t); });
+  }
+  function alertaCurto(m){ const t = document.getElementById("toast"); if (t) { t.textContent = m; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => t.hidden = true, 6000); } }
+
+  function abrir(){
+    fechar();
+    let corpo = "", bts = "", obs = "";
+    if (dentroDeApp || iosOutro) {
+      const nav = iOS ? "Safari" : "Chrome";
+      corpo = passos([
+        ["pts", `Este link abriu dentro de outro aplicativo. Para instalar, ele precisa estar no <b>${nav}</b>.`],
+        [iOS ? "comp" : "ptsV", iOS ? `Toque em <b>Copiar link</b> abaixo, abra o <b>Safari</b>, cole na barra de endereço e abra.` : `Toque nos <b>três pontinhos ⋮</b> no canto de cima e escolha <b>Abrir no Chrome</b>. Ou copie o link abaixo e cole no Chrome.`],
+        ["mais", `Lá, toque de novo em <b>Instalar aplicativo</b>.`]
+      ]);
+      bts = `<button class="pri" data-i="copiar">Copiar link</button>`;
+    } else if (iOS) {
+      const novo = safariVer >= 26;       // iOS 26: botão Compartilhar fica dentro dos três pontinhos
+      corpo = passos([
+        iPad ? ["comp", `Toque no botão <b>Compartilhar</b> <span style="white-space:nowrap">(quadrado com seta ↑)</span>, no <b>canto de cima, à direita</b>.`]
+             : novo ? ["pts", `Toque nos <b>três pontinhos ⋯</b> no <b>canto de baixo, à direita</b> da tela e depois em <b>Compartilhar</b>.`]
+                    : ["comp", `Toque no botão <b>Compartilhar</b> <span style="white-space:nowrap">(quadrado com seta ↑)</span>, na <b>barra de baixo</b> da tela.`],
+        ["mais", `Role a lista para baixo (se precisar, toque em <b>Ver mais</b>) e toque em <b>Adicionar à Tela de Início</b>.`],
+        ["ok", `Deixe ligado <b>Abrir como App Web</b> (se aparecer) e toque em <b>Adicionar</b>, no canto de cima.`],
+        ["tela", `Pronto: o ícone <b>Escala</b> aparece na tela do iPhone. Abra a escala sempre por ele.`]
+      ]);
+      bts = `<button class="pri" data-i="entendi">Entendi, vou fazer agora</button>`;
+      obs = `O iPhone não deixa nenhum site se instalar sozinho; por isso são esses toques, só uma vez. Na primeira vez que abrir pelo ícone, entre com seu login de novo.`;
+    } else {
+      corpo = pedido ? `<p class="sub" style="font-size:16px;margin:12px 2px">Toque no botão abaixo e confirme em <b>Instalar</b>. O ícone <b>Escala</b> vai aparecer na tela do celular, como qualquer aplicativo.</p>`
+        : passos([
+          ["ptsV", `Toque nos <b>três pontinhos ⋮</b> no <b>canto de cima, à direita</b> do Chrome.`],
+          ["mais", `Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.`],
+          ["ok", `Confirme em <b>Instalar</b>.`],
+          ["tela", `Pronto: o ícone <b>Escala</b> aparece na tela do celular. Abra a escala sempre por ele.`]
+        ]);
+      bts = pedido ? `<button class="pri" data-i="instalar">Instalar agora</button>` : `<button class="pri" data-i="entendi">Entendi, vou fazer agora</button>`;
+      if (!pedido) obs = `No Samsung Internet: toque em <b>☰</b> (canto de baixo) → <b>Adicionar página a</b> → <b>Tela inicial</b>.`;
+    }
+    const f = document.createElement("div"); f.id = "instFundo";
+    f.innerHTML = `<div id="instCaixa" role="dialog" aria-modal="true" aria-labelledby="instTit">
+      <div class="it"><img src="${IC}" alt=""><div><h2 id="instTit">Instale a escala no celular</h2><p class="sub">Fica com ícone na tela, como um aplicativo, e já abre no seu setor.</p></div></div>
+      ${corpo}<div class="bts">${bts}<button data-i="depois">Agora não</button></div>${obs ? `<p class="obs">${obs}</p>` : ""}</div>`;
+    f.addEventListener("click", async ev => {
+      const a = ev.target.closest("[data-i]") ? ev.target.closest("[data-i]").dataset.i : (ev.target === f ? "fora" : "");
+      if (a === "instalar" && pedido) {
+        const p = pedido; pedido = null; p.prompt();
+        const r = await p.userChoice.catch(() => ({}));
+        fechar(); if (r.outcome === "accepted") { tirarPilula(); alertaCurto("Pronto! O ícone Escala está na tela do celular."); }
+      } else if (a === "copiar") copiar();
+      else if (a === "entendi") {
+        fechar();
+        if (iOS && !iosOutro && !dentroDeApp) {
+          tirarPilula(); seta(iPad ? "cima" : "baixo", iPad ? "dir" : (safariVer >= 26 ? "dir" : "meio"));
+          const l = document.createElement("div"); l.id = "instLembra";      // lembrete curto enquanto a pessoa faz os toques
+          l.innerHTML = `<button type="button" aria-label="Fechar">×</button><b>1.</b> ${iPad ? "Compartilhar ↑ (em cima, à direita)" : safariVer >= 26 ? "⋯ (embaixo, à direita) → Compartilhar" : "Compartilhar ↑ (embaixo)"}<br><b>2.</b> Adicionar à Tela de Início<br><b>3.</b> Adicionar`;
+          l.querySelector("button").onclick = () => { l.remove(); const s = document.getElementById("instSeta"); if (s) s.remove(); pilula(); };
+          document.body.appendChild(l);
+          setTimeout(() => { ["instSeta","instLembra"].forEach(id => { const x = document.getElementById(id); if (x) x.remove(); }); pilula(); }, 45000);
+        }
+      } else if (a === "depois" || a === "fora") { adiar(); fechar(); }
+    });
+    document.body.appendChild(f);
+  }
+  window.abrirInstalar = abrir;
+
+  // aparece sozinho na primeira visita pelo celular (e de novo depois de 3 dias, se a pessoa disse "Agora não")
+  setTimeout(() => {
+    if (instalado()) return;
+    pilula();
+    const ocupado = document.getElementById("dlg") && document.getElementById("dlg").open;
+    if (!adiado() && !ocupado) abrir();
+  }, 2500);
 })();
 </script>
 </body>
