@@ -845,8 +845,9 @@ async function carregar(){
     S.fixos = D.fixos; S.plant = Object.fromEntries(D.plantoes.map(x => [k(x.setor_id,x.data,x.turno,x.vaga), x]));
     S.trocas = D.trocas; S.log = D.log; S.carregado = true; _fl = feriadosLocais();
     { const r = await sb.rpc("escala_afastamentos", {p_hospital:D.hospital.id}); S.afast = (!r.error && Array.isArray(r.data)) ? r.data : []; }
-    // valores do plantão: o banco só devolve os setores que a pessoa coordena
-    { const r = S.coordSetores.length ? await sb.rpc("escala_valores_listar", {p_hospital:D.hospital.id}) : {}; S.valores = (!r.error && r.data) || {}; }
+    // valores do plantão: a coordenação recebe os dos setores que coordena; o plantonista, os dos setores em que trabalha
+    if (soProprio()) { const r = await sb.rpc("escala_meus_valores", {p_hospital:D.hospital.id}), d = (!r.error && r.data) || {}; S.valores = d.valores || {}; S.meuTel = d.telefone || ""; }
+    else { const r = await sb.rpc("escala_valores_listar", {p_hospital:D.hospital.id}); S.valores = (!r.error && r.data) || {}; S.meuTel = ""; }
     lembrarHosp();
     if (trocou) tempoReal();
     try { await carregarExtras(); } catch(_) {}
@@ -1163,7 +1164,7 @@ function renderVagas(){
     ${outrosRep.length ? `<div class="card"><h2>Repasses nos seus outros setores</h2><div class="list">${outrosRep.map(x => lin(x, " · "+esc(nomeSetor(x.s))+" · de "+esc(nome(x.m)))).join("")}</div></div>` : ""}`;
 }
 
-/* ---------- valores do plantão (só coordenação e desenvolvedor) ---------- */
+/* ---------- valores do plantão ---------- */
 const fmtN = v => Number(v).toLocaleString("pt-BR", {minimumFractionDigits:2, maximumFractionDigits:2});
 const fmtRS = v => "R$ " + fmtN(v);
 const cent = v => Math.round((v + Number.EPSILON) * 100) / 100;
@@ -1173,6 +1174,7 @@ function lerNum(x){
   if (x.includes(",")) x = x.replace(/\./g, "").replace(",", "."); else if (/^\d{1,3}(\.\d{3})+$/.test(x)) x = x.replace(/\./g, "");
   return /^\d+(\.\d+)?$/.test(x) ? Number(x) : NaN;
 }
+const soProprio = () => !ehDev() && !S.coordSetores.length; // plantonista: na aba Horas vê só os próprios dados
 const veValores = s => ehDev() || S.coordSetores.includes(s);
 // os valores são por 12 horas; turno de 6h recebe metade
 function pagar(h, v){ const bruto = cent((h.hSem*v.semana + h.hFds*v.fds + h.hFer*v.feriado) / 12); return {bruto, liquido: cent(bruto * (1 - v.desconto/100))}; }
@@ -1189,7 +1191,7 @@ function tabelaHoras(s){
   const media = linhas.length ? tot.total/linhas.length : 0;
   const din = h => ve ? `<td class="n">${v ? fmtRS(h.bruto) : "–"}</td><td class="n"><b>${v ? fmtRS(h.liquido) : "–"}</b></td>` : "";
   return `<p class="sub">Soma automática pelas horas de cada turno. Média por médico: <b>${media.toFixed(1)}h</b>. Plantões vagos não entram na soma (${st.vag.length} vagos = ${st.vag.reduce((a,x)=>a+horasTurno(x.t,s),0)}h descobertas).</p>
-    ${ve ? `<p class="sub">${v ? `Plantão de 12h: semana <b>${fmtRS(v.semana)}</b> · fim de semana <b>${fmtRS(v.fds)}</b> · feriado <b>${fmtRS(v.feriado)}</b> · desconto <b>${pct(v.desconto)}</b>. Os valores em dinheiro só aparecem para a coordenação e o desenvolvedor.` : `Para ver o bruto e o líquido, informe os valores deste setor em <b>Coordenação → Valores do plantão</b>.`}</p>` : ""}
+    ${ve ? `<p class="sub">${v ? `Plantão de 12h: semana <b>${fmtRS(v.semana)}</b> · fim de semana <b>${fmtRS(v.fds)}</b> · feriado <b>${fmtRS(v.feriado)}</b> · desconto <b>${pct(v.desconto)}</b>. Cada plantonista vê só as próprias horas e valores.` : `Para ver o bruto e o líquido, informe os valores deste setor em <b>Coordenação → Valores do plantão</b>.`}</p>` : ""}
     <div class="tblwrap"><table><thead><tr><th>Médico</th><th class="n">Plantões</th><th class="n">${tn("M")}</th><th class="n">${tn("T")}</th><th class="n">${tn("N")}</th><th class="n">Fim de semana</th><th class="n">Feriado</th><th class="n">Horas</th>${ve ? `<th class="n">Valor bruto</th><th class="n">Valor líquido</th>` : ""}</tr></thead>
     <tbody>${linhas.map(h => `<tr><td><span class="dot" style="--h:${hue(h.id)}"></span>${esc(nome(h.id))}</td><td class="n">${h.n}</td><td class="n">${h.M}</td><td class="n">${h.T}</td><td class="n">${h.N}</td><td class="n">${h.fds}</td><td class="n">${h.fer}</td><td class="n"><b>${h.total}h</b></td>${din(h)}</tr>`).join("") || `<tr><td colspan="${ve ? 10 : 8}" class="empty">Ninguém escalado neste mês ainda.</td></tr>`}</tbody>
     <tfoot><tr><td>Total</td><td class="n">${tot.n}</td><td class="n">${tot.M}</td><td class="n">${tot.T}</td><td class="n">${tot.N}</td><td class="n">${tot.fds}</td><td class="n">${tot.fer}</td><td class="n">${tot.total}h</td>${din(tot)}</tr></tfoot></table></div>`;
@@ -1213,22 +1215,21 @@ async function salvarValores(f){
   if (error) return toast(/could not find the function/i.test(error.message) ? "Função ainda não ativada no banco. Em breve." : error.message);
   S.valEd = null; toast("Valores salvos. O bruto e o líquido já aparecem na aba Horas."); await carregar();
 }
-// relatório em Excel com a mesma lista da aba Horas + CRM e telefone
-async function xlsxHoras(s){
+// planilha dos relatórios de horas. R = {titulo, sub, nomes:[M,T,N], txt:[títulos das colunas de texto], larg:[larguras delas], linhas:[{txt:[...], n, M, T, ..., bruto, liquido}], tot}
+async function xlsxHoras(R){
   await carregarJSZip();
-  const {v, linhas, tot} = resumoHoras(s), xe = x => String(x).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-  const L = "ABCDEFGHIJKL", tx = (c,r,st,x) => `<c r="${L[c]}${r}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xe(x)}</t></is></c>`, nu = (c,r,st,x) => `<c r="${L[c]}${r}" s="${st}"><v>${x}</v></c>`;
+  const {linhas, tot} = R, k = R.txt.length, xe = x => String(x).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const L = "ABCDEFGHIJKLMNOP", tx = (c,r,st,x) => `<c r="${L[c]}${r}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xe(x)}</t></is></c>`, nu = (c,r,st,x) => `<c r="${L[c]}${r}" s="${st}">${x == null ? "" : `<v>${x}</v>`}</c>`;
   // estilos: 1 título, 2 texto, 3 cabeçalho, 4 texto com borda, 5 número, 6 dinheiro, 7..9 total (texto, número, dinheiro)
   const campos = ["n","M","T","N","fds","fer","total","bruto","liquido"];
-  const cab = ["Médico","CRM","Telefone","Plantões",turno("M",s).nome,turno("T",s).nome,turno("N",s).nome,"Fim de semana","Feriado","Horas","Valor bruto","Valor líquido"];
-  const rows = [`<row r="1" ht="22" customHeight="1">${tx(0,1,1,`Relatório de plantões · ${S.hosp.nome} · ${nomeSetor(s)} · ${MESES[S.mes]} ${S.ano}`)}</row>`,
-    `<row r="2">${tx(0,2,2,`Plantão de 12h: semana ${fmtRS(v.semana)} · fim de semana ${fmtRS(v.fds)} · feriado ${fmtRS(v.feriado)} · desconto ${pct(v.desconto)}. Gerado em ${new Date().toLocaleDateString("pt-BR")}.`)}</row>`,
+  const cab = [...R.txt, "Plantões", ...R.nomes, "Fim de semana","Feriado","Horas","Valor bruto","Valor líquido"];
+  const rows = [`<row r="1" ht="22" customHeight="1">${tx(0,1,1,R.titulo)}</row>`, `<row r="2">${tx(0,2,2,R.sub)}</row>`,
     `<row r="4" ht="20" customHeight="1">${cab.map((x,c) => tx(c,4,3,x)).join("")}</row>`];
-  linhas.forEach((h,i) => { const r = i + 5, m = S.med[h.id] || {};
-    rows.push(`<row r="${r}">${tx(0,r,4,nome(h.id))}${tx(1,r,4,m.crm || "")}${tx(2,r,4,m.telefone || "")}${campos.map((x,j) => nu(j+3, r, j > 6 ? 6 : 5, h[x])).join("")}</row>`); });
+  linhas.forEach((h,i) => { const r = i + 5;
+    rows.push(`<row r="${r}">${h.txt.map((x,c) => tx(c,r,4,x)).join("")}${campos.map((x,j) => nu(j+k, r, j > 6 ? 6 : 5, h[x])).join("")}</row>`); });
   const u = linhas.length + 4, r = u + 1;
-  rows.push(`<row r="${r}">${tx(0,r,7,"Total")}${tx(1,r,7,"")}${tx(2,r,7,"")}${campos.map((x,j) => `<c r="${L[j+3]}${r}" s="${j > 6 ? 9 : 8}"><f>SUM(${L[j+3]}5:${L[j+3]}${u})</f><v>${j > 6 ? cent(tot[x]) : tot[x]}</v></c>`).join("")}</row>`);
-  const larg = [38,12,18,10,9,9,9,15,10,9,16,16], H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main", RL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", PK = "http://schemas.openxmlformats.org/package/2006";
+  rows.push(`<row r="${r}">${R.txt.map((x,c) => tx(c,r,7,c ? "" : "Total")).join("")}${campos.map((x,j) => `<c r="${L[j+k]}${r}" s="${j > 6 ? 9 : 8}"><f>SUM(${L[j+k]}5:${L[j+k]}${u})</f><v>${j > 6 ? cent(tot[x]) : tot[x]}</v></c>`).join("")}</row>`);
+  const larg = [...R.larg,10,9,9,9,15,10,9,16,16], H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main", RL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", PK = "http://schemas.openxmlformats.org/package/2006";
   const bd = '<border><left style="thin"><color rgb="FFD5DCE3"/></left><right style="thin"><color rgb="FFD5DCE3"/></right><top style="thin"><color rgb="FFD5DCE3"/></top><bottom style="thin"><color rgb="FFD5DCE3"/></bottom><diagonal/></border>';
   const xf = (num, font, fill, b, al) => `<xf numFmtId="${num}" fontId="${font}" fillId="${fill}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"${al ? ` horizontal="${al}"` : ""}/></xf>`;
   const z = new JSZip();
@@ -1240,17 +1241,54 @@ async function xlsxHoras(s){
   z.file("xl/worksheets/sheet1.xml", `${H}<worksheet xmlns="${NS}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${larg.map((w,i) => `<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.join("")}</sheetData><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`);
   return z.generateAsync({type:"blob", mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", compression:"DEFLATE"});
 }
-async function exportarHoras(b){
-  const s = S.setor; if (!s || !veValores(s)) return;
-  if (!S.valores[s]) return toast("Antes de exportar, informe os valores deste setor em Coordenação → Valores do plantão.");
+const valTxt = v => `semana ${fmtRS(v.semana)} · fim de semana ${fmtRS(v.fds)} · feriado ${fmtRS(v.feriado)} · desconto ${pct(v.desconto)}`;
+const geradoEm = () => `Gerado em ${new Date().toLocaleDateString("pt-BR")}.`;
+function relSetor(s){
+  const {v, linhas, tot} = resumoHoras(s);
+  return {titulo:`Relatório de plantões · ${S.hosp.nome} · ${nomeSetor(s)} · ${MESES[S.mes]} ${S.ano}`, sub:`Plantão de 12h: ${valTxt(v)}. ${geradoEm()}`, nomes:TURNOS.map(t => turno(t,s).nome),
+    txt:["Médico","CRM","Telefone"], larg:[38,12,18], tot, linhas:linhas.map(h => { const m = S.med[h.id] || {}; return {...h, txt:[nome(h.id), m.crm || "", m.telefone || ""]}; })};
+}
+/* plantonista: só as próprias horas, uma linha por setor do hospital e o total do mês */
+function minhasHoras(){
+  const linhas = setoresAtivos().map(x => { const h = statsMes(x.id).horas[S.eu], v = S.valores[x.id] || null; return h && {s:x.id, v, ...h, ...(v ? pagar(h, v) : {bruto:null, liquido:null})}; }).filter(Boolean);
+  const tot = linhas.reduce((a,h) => { Object.keys(a).forEach(x => a[x] += h[x] || 0); return a; }, {total:0,n:0,M:0,T:0,N:0,fds:0,fer:0,bruto:0,liquido:0});
+  return {linhas, tot, sem:linhas.filter(h => !h.v).map(h => nomeSetor(h.s))};
+}
+function avisoSem(sem){ return sem.length ? `A coordenação ainda não informou o valor do plantão em ${sem.join(", ")}. O total em dinheiro não inclui ${sem.length > 1 ? "esses setores" : "esse setor"}.` : ""; }
+function relMeu(){
+  const {linhas, tot, sem} = minhasHoras(), m = S.med[S.eu] || {};
+  return {titulo:`Meus plantões · ${S.hosp.nome} · ${MESES[S.mes]} ${S.ano}`, sub:[avisoSem(sem), geradoEm()].filter(Boolean).join(" "), nomes:TURNOS.map(t => turno(t).nome),
+    txt:["Médico","CRM","Telefone","Setor"], larg:[38,12,18,24], tot, linhas:linhas.map(h => ({...h, txt:[m.nome || "", m.crm || "", S.meuTel || "", nomeSetor(h.s)]}))};
+}
+function renderMinhasHoras(){
+  const {linhas, tot, sem} = minhasHoras(), tn = t => esc(turno(t).nome), algum = linhas.some(h => h.v);
+  const lin = (h, a, din) => `<tr><td>${a}</td>${["n","M","T","N","fds","fer"].map(x => `<td class="n">${h[x]}</td>`).join("")}<td class="n"><b>${h.total}h</b></td><td class="n">${din ? fmtRS(h.bruto) : "–"}</td><td class="n"><b>${din ? fmtRS(h.liquido) : "–"}</b></td></tr>`;
+  $("p-horas").innerHTML = `<div class="card"><h2>Minhas horas · ${esc(S.hosp.nome)} · ${MESES[S.mes]} ${S.ano}</h2>
+    ${!S.eu ? `<p class="sub">Sua conta ainda não está ligada a um médico desta escala. Peça à coordenação para ligar.</p></div>` : `
+    <p class="sub">${esc(nome(S.eu))}: seus plantões do mês em todos os seus setores deste hospital, com o valor a receber. Só você, a coordenação e o desenvolvedor veem esta tabela.</p>
+    ${linhas.filter(h => h.v).map(h => `<p class="sub" style="margin-bottom:6px"><b>${esc(nomeSetor(h.s))}</b>, plantão de 12h: ${valTxt(h.v)}</p>`).join("")}
+    ${sem.length ? `<p class="sub">${esc(avisoSem(sem))}</p>` : ""}
+    <div class="tblwrap"><table><thead><tr><th>Setor</th><th class="n">Plantões</th><th class="n">${tn("M")}</th><th class="n">${tn("T")}</th><th class="n">${tn("N")}</th><th class="n">Fim de semana</th><th class="n">Feriado</th><th class="n">Horas</th><th class="n">Valor bruto</th><th class="n">Valor líquido</th></tr></thead>
+    <tbody>${linhas.map(h => lin(h, esc(nomeSetor(h.s)), h.v)).join("") || `<tr><td colspan="10" class="empty">Você não tem plantões neste mês.</td></tr>`}</tbody>
+    <tfoot>${lin(tot, "Total", algum)}</tfoot></table></div>
+    ${linhas.length ? `<div style="margin-top:14px"><button class="btn primary" id="expHoras">Exportar relatório (Excel)</button></div>` : ""}</div>`}`;
+  if ($("expHoras")) $("expHoras").onclick = ev => baixarRelatorio(ev.currentTarget, `meus-plantoes-${S.hosp.nome}`, relMeu);
+}
+async function baixarRelatorio(b, base, montar){
   b.disabled = true;
   try {
-    const nomeArq = `relatorio-plantoes-${semAcento(S.hosp.nome + "-" + nomeSetor(s)).replace(/[^\w]+/g, "-")}-${semAcento(MESES[S.mes])}-${S.ano}.xlsx`, blob = await xlsxHoras(s);
+    const nomeArq = `${semAcento(base).replace(/[^\w]+/g, "-")}-${semAcento(MESES[S.mes])}-${S.ano}.xlsx`, blob = await xlsxHoras(montar());
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nomeArq; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     toast("Relatório baixado.");
   } catch(e) { toast(e.message || "Não consegui gerar o relatório."); } finally { b.disabled = false; }
 }
+function exportarHoras(b){
+  const s = S.setor; if (!s || !veValores(s)) return;
+  if (!S.valores[s]) return toast("Antes de exportar, informe os valores deste setor em Coordenação → Valores do plantão.");
+  baixarRelatorio(b, `relatorio-plantoes-${S.hosp.nome}-${nomeSetor(s)}`, () => relSetor(s));
+}
 function renderHoras(){
+  if (soProprio()) return renderMinhasHoras();
   const ss = setoresAtivos();
   let geral = "";
   if (ss.length > 1) {
