@@ -6,6 +6,8 @@
 <title>Escala de Plantões</title>
 <!-- Aplicativo instalável no celular (sem start_url: o app abre no mesmo link ?h= do setor em que foi instalado) -->
 <link rel="manifest" href="manifest.webmanifest">
+<!-- Android: o Chrome só instala direto se o manifesto tiver start_url. No iPhone fica sem, para o ícone abrir no link do setor. -->
+<script>if (/Android/i.test(navigator.userAgent)) document.querySelector('link[rel="manifest"]').href = "manifest-android.webmanifest";</script>
 <meta name="theme-color" content="#243766">
 <link rel="icon" type="image/png" href="icones/favicon.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
@@ -1016,20 +1018,15 @@ function telaInstalar(enviado){
     ${S.conta ? `<p class="note" style="margin-top:14px">Guarde o seu login: <b>${esc(loginDe(S.conta.email))}</b></p>` : ""}</div>`);
   window.scrollTo(0, 0);
 }
-async function telaCadastro(refazer, setorEsc){
-  const setor = setorEsc || S.setor || "";
+async function telaCadastro(refazer){
   mostrarFora(`<div class="card"><p class="sub">Carregando…</p></div>`);
-  const info1 = await sb.rpc("escala_cadastro_info", {p_token:S.token || null, p_setor:setor || null});
-  if (info1.error) return refazer ? telaConta() : telaLogin(info1.error.message);
-  const info = info1.data, sets = info.setores;
-  const setorOk = sets.some(x => x.id === setor) ? setor : (sets.length === 1 ? sets[0].id : "");
-  let meds = info.medicos;
-  if (setorOk && setorOk !== setor) { const r = await sb.rpc("escala_cadastro_info", {p_token:S.token || null, p_setor:setorOk}); meds = r.data ? r.data.medicos : []; }
+  const { data:info, error } = await sb.rpc("escala_cadastro_info", {p_token:S.token || null, p_setor:S.setor || null});
+  if (error) return refazer ? telaConta() : telaLogin(error.message);
+  const meds = info.medicos;
   mostrarFora(`<div class="card"><h1>${refazer ? "Escolher meu nome" : "Primeiro acesso"}</h1><p class="sub">${esc(info.hospital)} · Seu nome já está na lista. Escolha, confira e complete os seus dados.</p>
     <form class="stack" id="fCadastro" data-refazer="${refazer ? "1" : ""}"><div id="cdErr"></div>
-      <label>Setor<select id="cdSetor" required>${setorOk ? "" : `<option value="">— escolha o setor —</option>`}${sets.map(x => `<option value="${x.id}" ${x.id === setorOk ? "selected" : ""}>${esc(x.nome)}</option>`).join("")}</select></label>
       <label>Seu nome na lista de plantonistas<select id="cdMed" required><option value="">— escolha o seu nome —</option>${meds.map(m => `<option value="${m.id}" data-login="${esc(m.login || sugestaoLogin(m.nome))}">${esc(m.nome)}</option>`).join("")}</select></label>
-      ${setorOk && !meds.length ? `<p class="note" style="margin:0">Nenhum nome disponível neste setor. Peça à coordenação para cadastrar o seu nome na escala.</p>` : ""}
+      ${!meds.length ? `<p class="note" style="margin:0">Nenhum nome disponível. Peça à coordenação para cadastrar o seu nome na escala.</p>` : ""}
       <div class="stack" id="cdResto" hidden>
       <h2 class="passo">Confira e complete os seus dados</h2>
       ${camposDados({email: refazer && S.conta && !S.conta.email.endsWith(DOMINIO) ? S.conta.email : ""})}
@@ -1039,9 +1036,8 @@ async function telaCadastro(refazer, setorEsc){
       <label>Senha (mínimo 6 caracteres)<input id="cdS1" type="password" required minlength="6" autocomplete="new-password"></label>
       <label>Confirme a senha<input id="cdS2" type="password" required minlength="6" autocomplete="new-password"></label>`}
       <button class="btn primary">${refazer ? "Enviar para aprovação" : "Concluir cadastro"}</button>
-      <p class="note" style="margin:0">O coordenador do setor precisa aprovar o seu cadastro antes de você ver a escala.</p></div></form>
+      <p class="note" style="margin:0">A coordenação confere o seu cadastro e define em quais setores você trabalha. Depois disso a escala abre para você.</p></div></form>
     <p style="margin:12px 0 0"><button class="linkbtn" data-a2="${refazer ? "sair" : "voltarLogin"}">${refazer ? "Sair" : "Já tenho cadastro: entrar"}</button></p></div>`);
-  $("cdSetor").onchange = () => telaCadastro(refazer, $("cdSetor").value);
   const lg = $("cdEmail"); if (lg) lg.oninput = () => { const v = limpaLogin(lg.value); if (v !== lg.value) lg.value = v; };
   // sugestão de login = primeiro nome (o médico pode trocar); só preenche se ele ainda não digitou outro
   ligarDados();
@@ -1122,7 +1118,7 @@ function render(){
   // quem está usando vem do login (escala_carregar devolve "eu"); não há mais lista "Você é"
   if (S.eu && !S.med[S.eu]) S.eu = "";
   if (!S.setor) {
-    $("resumo").innerHTML = ""; $("grade").innerHTML = `<div class="empty" style="padding:16px">${ehDev() ? "Crie o primeiro setor na aba <b>Desenvolvedor</b>." : "Nenhum setor disponível para você ainda. Aguarde a coordenação."}</div>`;
+    $("resumo").innerHTML = ""; $("grade").innerHTML = `<div class="empty" style="padding:16px">${ehDev() ? "Crie o primeiro setor na aba <b>Desenvolvedor</b>." : "Seu cadastro está aprovado, mas você ainda não está em nenhum setor. Assim que a coordenação incluir você, a escala aparece aqui."}</div>`;
     ["p-meus","p-vagas","p-horas","p-trocas","p-historico"].forEach(id => $(id).innerHTML = `<div class="card"><p class="sub">Nenhum setor disponível.</p></div>`);
     if (ehDev()) { renderDev(); abrirAba("dev"); }
     return;
@@ -1493,13 +1489,13 @@ function renderCoord(){
     const n0 = crmNum(m.crm), crm = !n0 ? "" : n0 === d.crm ? ` <span class="bate">✓ igual ao cadastro</span>` : ` <span class="naobate">⚠ no cadastro está ${esc(m.crm)}</span>`;
     const nm = semAcento(d.nome) !== semAcento(x.medico_nome || "") ? `<br>Nome informado: <b>${esc(d.nome)}</b>` : "";
     return `<div class="meta">CRM ${esc(d.crm)}-${esc(d.uf)}${crm}${nm}<br>${esc(d.telefone)} · ${esc(d.email)}</div>`; };
-  const linhaCad = x => `<div class="li"><div class="grow"><b>${esc(x.medico_nome || x.nome)}</b> <span class="chip">${esc(x.setor_nome || "")}</span><div class="meta">login: ${esc(loginDe(x.email))} · pedido em ${new Date(x.criado_em).toLocaleDateString("pt-BR")}</div>${dadosCad(x)}</div>`;
+  const linhaCad = x => `<div class="li"><div class="grow"><b>${esc(x.medico_nome || x.nome)}</b> ${(x.setores || []).map(n => `<span class="chip">${esc(n)}</span>`).join("") || `<span class="chip">sem setor</span>`}<div class="meta">login: ${esc(loginDe(x.email))} · pedido em ${new Date(x.criado_em).toLocaleDateString("pt-BR")}</div>${dadosCad(x)}</div>`;
   const afPend = afastAguardando();
   $("p-coord").innerHTML = `
   ${afPend.length ? `<div class="card"><h2>Afastamentos aguardando ciência</h2><p class="sub">Afastamentos informados pelos próprios médicos. Confira o documento e toque em "Ciente". Só depois disso os plantões deles nessas datas ficam vagos na escala.</p>
     <div class="list">${afPend.map(a => `<div class="li"><div class="grow"><div class="chips">${afastItem(a, true)}</div></div></div>`).join("")}</div></div>` : ""}
-  <div class="card"><h2>Aprovar cadastros</h2><p class="sub">Plantonistas que criaram a conta pelo link do setor. Confira se o nome escolhido é mesmo da pessoa antes de aprovar. Ao aprovar, os dados que ele informou entram na lista de médicos. Só depois de aprovado o plantonista vê a escala.</p>
-    <div class="list">${pend.map(x => linhaCad(x) + `<button class="btn small primary" data-aprovar="${x.id}">Aprovar</button><button class="btn small danger" data-recusar="${x.id}" data-nome="${esc(x.medico_nome || x.nome)}">Recusar</button></div>`).join("") || `<div class="empty">Nenhum cadastro aguardando aprovação.</div>`}</div>
+  <div class="card"><h2>Aprovar cadastros</h2><p class="sub">Plantonistas que criaram a conta pelo link do setor. Confira se o nome escolhido é mesmo da pessoa e se os setores estão certos antes de aprovar; quem define os setores é você. Ao aprovar, os dados que ele informou entram na lista de médicos. Só depois de aprovado o plantonista vê a escala.</p>
+    <div class="list">${pend.map(x => linhaCad(x) + `${S.med[x.medico_id] ? `<button class="btn small" data-ed="${x.medico_id}">Definir setores</button>` : ""}<button class="btn small primary" data-aprovar="${x.id}">Aprovar</button><button class="btn small danger" data-recusar="${x.id}" data-nome="${esc(x.medico_nome || x.nome)}">Recusar</button></div>`).join("") || `<div class="empty">Nenhum cadastro aguardando aprovação.</div>`}</div>
     ${aprov.length ? `<details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px;color:var(--muted)">Plantonistas com acesso (${aprov.length})</summary><div class="list" style="margin-top:8px">${aprov.map(x => linhaCad(x) + `<button class="btn small" data-linksenha="${x.id}" data-nome="${esc(x.medico_nome || x.nome)}">Link de nova senha</button><button class="btn small danger" data-desativar="${x.id}" data-nome="${esc(x.medico_nome || x.nome)}">Tirar acesso</button></div>`).join("")}</div></details>` : ""}</div>
 
   ${temSetor ? `<div class="card"><h2>Link para os médicos · ${esc(nomeSetor(S.setor))}</h2><p class="sub">Envie este link no grupo do setor. No primeiro acesso o plantonista toca em "Completar meu cadastro", escolhe o próprio nome, confere os dados e cria login e senha. Depois você aprova o cadastro aqui em cima.</p>
@@ -2132,20 +2128,19 @@ async function enviarForm(f){
   }
   if (f.id === "fCadastro") {
     const box = $("cdErr"); const showErr = m => { box.innerHTML = `<div class="errbox">${esc(m)}</div>`; box.scrollIntoView({block:"center"}); };
-    const setor = $("cdSetor").value, med = $("cdMed").value;
-    if (!setor || !med) return showErr("Escolha o setor e o seu nome.");
+    const med = $("cdMed").value;
+    if (!med) return showErr("Escolha o seu nome.");
     const dados = lerDados(), ruim = erroDados(dados) || (dados.crm ? "" : "Escreva o número do seu CRM."); if (ruim) return showErr(ruim);
     if (f.dataset.refazer) {
-      const { error } = await sb.rpc("escala_solicitar_vinculo", {p_token:S.token || null, p_setor:setor, p_medico:med, p_dados:dados});
+      const { error } = await sb.rpc("escala_solicitar_vinculo", {p_token:S.token || null, p_setor:S.setor || null, p_medico:med, p_dados:dados});
       if (error) return showErr(error.message);
       await carregarConta(); return telaConta();
     }
     const email = limpaLogin($("cdEmail").value.trim()), s1 = $("cdS1").value;
     if (s1.length < 6) return showErr("A senha precisa ter pelo menos 6 caracteres.");
     if (s1 !== $("cdS2").value) return showErr("As duas senhas não são iguais.");
-    const { error } = await sb.rpc("escala_cadastrar_plantonista", {p_token:S.token || null, p_setor:setor, p_medico:med, p_email:email, p_senha:s1, p_dados:dados});
+    const { error } = await sb.rpc("escala_cadastrar_plantonista", {p_token:S.token || null, p_setor:S.setor || null, p_medico:med, p_email:email, p_senha:s1, p_dados:dados});
     if (error) return showErr(error.message);
-    S.setor = setor;
     const e2 = await entrar(email, s1); if (e2) return telaLogin(e2);
     return telaInstalar(true);
   }
@@ -2411,6 +2406,8 @@ body:has(#fCadastro,#fDados,.convApp) #instPill{display:none}
   // usado pelo convite do primeiro acesso: "Sim" pede direto ao Android; no iPhone abre o passo a passo
   window.escalaApp = { pode: () => !instalado(), adiar,
     instalar: async () => {
+      // logo depois de abrir a página o Android pode ainda não ter liberado a instalação: espera um instante
+      if (android && !dentroDeApp) for (let i = 0; i < 12 && !pedido; i++) await new Promise(ok => setTimeout(ok, 250));
       if (!pedido || dentroDeApp) return abrir();
       const p = pedido; pedido = null; p.prompt();
       const r = await p.userChoice.catch(() => ({}));
