@@ -597,6 +597,12 @@ dialog.dlg-video{max-width:min(440px,calc(100vw - 24px))}
 .slot.dim{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
   /* primeiro acesso */
+  .difCampo{border:1px solid var(--line);border-radius:14px;padding:8px 12px 12px;margin:0 0 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+  .difCampo legend{font-weight:700;font-size:14px;padding:0 6px}
+  .difCampo label{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:11px;padding:10px 12px;cursor:pointer}
+  .difCampo label:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent)}
+  .difCampo input{width:20px;height:20px;flex:none;margin:0}
+  .difCampo span{display:flex;flex-direction:column;min-width:0}.difCampo small{color:var(--muted);font-size:13px}.difCampo b{font-size:16px;overflow-wrap:anywhere}
   .crmuf{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:10px}.crmuf input,.crmuf select{width:100%;min-width:0;box-sizing:border-box}
   .passo{font-size:17px;margin:10px 0 0;padding-top:14px;border-top:1px solid var(--line)}
   #cdResto[hidden]{display:none}
@@ -993,6 +999,33 @@ function erroDados(d){ // o banco confere de novo; aqui é só para avisar na ho
   if (!/^[1-9][1-9]\d{8,9}$/.test(d.telefone.replace(/\D/g, ""))) return "Confira o telefone: DDD e número, por exemplo (83) 99999-9999.";
   if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(d.email)) return "Confira o e-mail. É por ele que você recupera a senha.";
   return "";
+}
+// compara com o pré-cadastro da coordenação; se algo for diferente, o médico escolhe qual usar.
+// Devolve os dados a enviar, ou null se ele preferiu voltar e corrigir.
+async function resolverDivergencias(med, nomePre, dados){
+  const { data, error } = await sb.rpc("escala_conferir_dados", {p_token:S.token || null, p_setor:S.setor || null, p_medico:med, p_dados:dados});
+  if (error) throw new Error(error.message);
+  const igual = x => semAcento(x).replace(/\s+/g, " ").trim();
+  const difs = [...(igual(nomePre) !== igual(dados.nome) ? [{campo:"nome", pre:nomePre}] : []), ...(data || [])];
+  if (!difs.length) return dados;
+  const TIT = {nome:"Nome", crm:"CRM", telefone:"Telefone"}, meu = {nome:dados.nome, crm:dados.crm + "-" + dados.uf, telefone:dados.telefone};
+  $("sheet").innerHTML = `<h3>Alguns dados estão diferentes</h3>
+    <p class="note" style="margin:0">O que você digitou não bate com o pré-cadastro feito pela coordenação. Escolha o que está certo.</p>
+    <form id="fDiv">${difs.map(d => `<fieldset class="difCampo"><legend>${TIT[d.campo]}</legend>
+      <label><input type="radio" name="dv_${d.campo}" value="meu" required><span><small>Você digitou</small><b>${esc(meu[d.campo])}</b></span></label>
+      <label><input type="radio" name="dv_${d.campo}" value="pre"><span><small>Está no pré-cadastro</small><b>${esc(d.pre)}</b></span></label></fieldset>`).join("")}
+      ${data && data.length ? `<p class="note" style="margin:0 0 10px">Por segurança, parte dos números do pré-cadastro fica escondida.</p>` : ""}
+      <button class="btn primary" style="width:100%;justify-content:center;padding:13px;font-size:16px">Confirmar</button>
+      <p style="margin:12px 0 0;text-align:center"><button class="linkbtn" type="button" id="dvVoltar">Voltar e corrigir</button></p></form>`;
+  $("dlg").showModal(); $("sheet").scrollTop = 0;
+  return new Promise(ok => {
+    let fim = null;
+    $("dlg").addEventListener("close", () => ok(fim), {once:true});
+    $("dvVoltar").onclick = () => $("dlg").close();
+    $("fDiv").onsubmit = ev => { ev.preventDefault(); const usar = {}; fim = {...dados};
+      difs.forEach(d => { if (ev.target.elements["dv_" + d.campo].value !== "pre") return; if (d.campo === "nome") fim.nome = nomePre; else usar[d.campo] = "pre"; });
+      fim.usar = usar; $("dlg").close(); };
+  });
 }
 const DADOS_ADIA = "escala_dados_adiado";
 async function faltaDados(){
@@ -1487,8 +1520,9 @@ function renderCoord(){
   // compara o que o médico escreveu no primeiro acesso com o que a coordenação já tinha
   const dadosCad = x => { const d = x.dados, m = S.med[x.medico_id] || {}; if (!d) return "";
     const n0 = crmNum(m.crm), crm = !n0 ? "" : n0 === d.crm ? ` <span class="bate">✓ igual ao cadastro</span>` : ` <span class="naobate">⚠ no cadastro está ${esc(m.crm)}</span>`;
+    const dig = d.crm_digitado ? `<br><span class="naobate">⚠ digitou CRM ${esc(d.crm_digitado)} e depois escolheu o do pré-cadastro</span>` : "";
     const nm = semAcento(d.nome) !== semAcento(x.medico_nome || "") ? `<br>Nome informado: <b>${esc(d.nome)}</b>` : "";
-    return `<div class="meta">CRM ${esc(d.crm)}-${esc(d.uf)}${crm}${nm}<br>${esc(d.telefone)} · ${esc(d.email)}</div>`; };
+    return `<div class="meta">CRM ${esc(d.crm)}-${esc(d.uf)}${crm}${dig}${nm}<br>${esc(d.telefone)} · ${esc(d.email)}</div>`; };
   const linhaCad = x => `<div class="li"><div class="grow"><b>${esc(x.medico_nome || x.nome)}</b> ${(x.setores || []).map(n => `<span class="chip">${esc(n)}</span>`).join("") || `<span class="chip">sem setor</span>`}<div class="meta">login: ${esc(loginDe(x.email))} · pedido em ${new Date(x.criado_em).toLocaleDateString("pt-BR")}</div>${dadosCad(x)}</div>`;
   const afPend = afastAguardando();
   $("p-coord").innerHTML = `
@@ -2130,8 +2164,10 @@ async function enviarForm(f){
     const box = $("cdErr"); const showErr = m => { box.innerHTML = `<div class="errbox">${esc(m)}</div>`; box.scrollIntoView({block:"center"}); };
     const med = $("cdMed").value;
     if (!med) return showErr("Escolha o seu nome.");
-    const dados = lerDados(), ruim = erroDados(dados) || (dados.crm ? "" : "Escreva o número do seu CRM."); if (ruim) return showErr(ruim);
+    let dados = lerDados(); const ruim = erroDados(dados) || (dados.crm ? "" : "Escreva o número do seu CRM."); if (ruim) return showErr(ruim);
     if (f.dataset.refazer) {
+      try { dados = await resolverDivergencias(med, $("cdMed").selectedOptions[0].textContent, dados); } catch(e) { return showErr(e.message); }
+      if (!dados) return;
       const { error } = await sb.rpc("escala_solicitar_vinculo", {p_token:S.token || null, p_setor:S.setor || null, p_medico:med, p_dados:dados});
       if (error) return showErr(error.message);
       await carregarConta(); return telaConta();
@@ -2139,6 +2175,8 @@ async function enviarForm(f){
     const email = limpaLogin($("cdEmail").value.trim()), s1 = $("cdS1").value;
     if (s1.length < 6) return showErr("A senha precisa ter pelo menos 6 caracteres.");
     if (s1 !== $("cdS2").value) return showErr("As duas senhas não são iguais.");
+    try { dados = await resolverDivergencias(med, $("cdMed").selectedOptions[0].textContent, dados); } catch(e) { return showErr(e.message); }
+    if (!dados) return;
     const { error } = await sb.rpc("escala_cadastrar_plantonista", {p_token:S.token || null, p_setor:S.setor || null, p_medico:med, p_email:email, p_senha:s1, p_dados:dados});
     if (error) return showErr(error.message);
     const e2 = await entrar(email, s1); if (e2) return telaLogin(e2);
