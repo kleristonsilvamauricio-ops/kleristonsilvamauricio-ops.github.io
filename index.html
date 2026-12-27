@@ -1339,9 +1339,9 @@ function renderMinhasHoras(){
     <tbody>${linhas.map(h => lin(h, esc(nomeSetor(h.s)), h.v)).join("") || `<tr><td colspan="10" class="empty">Você não tem plantões neste mês.</td></tr>`}</tbody>
     <tfoot>${lin(tot, "Total", algum)}</tfoot></table></div>
     ${linhas.length ? `<div style="margin-top:14px"><button class="btn primary" id="expHoras">Exportar relatório (Excel)</button></div>` : ""}</div>
-    <div class="card"><h2>Valor do plantão de 12 horas</h2><p class="sub">Se a coordenação não informou o valor de um setor, você mesmo pode informar quanto recebe e a porcentagem de desconto (por exemplo, a da sua PJ). O valor que você cadastra só aparece para você e só entra nas suas contas.</p>
+    <div class="card"><h2>Valor do plantão de 12 horas</h2><p class="sub">O valor informado pela coordenação já vem preenchido e não pode ser alterado aqui. Se ela não informou o valor de um setor, você mesmo pode informar quanto recebe e a porcentagem de desconto (por exemplo, a da sua PJ). O valor que você cadastra só aparece para você e só entra nas suas contas.</p>
       <div class="list">${setoresAtivos().map(x => { const c = S.valores[x.id], v = meuValor(x.id);
-        return `<div class="li"><div class="grow"><b>${esc(x.nome)}</b> <span class="chip">${c ? "informado pela coordenação" : v ? "informado por você" : "sem valor"}</span>${v ? `<div class="meta">${valTxt(v)}</div>` : ""}</div>${c ? "" : `<button class="btn small ${v ? "" : "primary"}" data-meuvalor="${esc(x.id)}">${v ? "Alterar" : "Informar meu valor"}</button>`}</div>`; }).join("")}</div></div>`}`;
+        return `<div class="li"><div class="grow"><b>${esc(x.nome)}</b> <span class="chip">${c ? "valor da coordenação · só leitura" : v ? "informado por você" : "sem valor"}</span>${v ? `<div class="meta">${valTxt(v)}</div>` : ""}</div>${c ? "" : `<button class="btn small ${v ? "" : "primary"}" data-meuvalor="${esc(x.id)}">${v ? "Alterar" : "Informar meu valor"}</button>`}</div>`; }).join("")}</div></div>`}`;
   $("p-horas").querySelectorAll("[data-meuvalor]").forEach(b => b.onclick = () => abrirMeuValor(b.dataset.meuvalor));
   if ($("expHoras")) $("expHoras").onclick = ev => baixarRelatorio(ev.currentTarget, `meus-plantoes-${S.hosp.nome}`, relMeu);
 }
