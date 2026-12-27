@@ -701,7 +701,7 @@ const S = {
   conta: null, hosp: null, token: "", setorLegado: "", papel: "", coordSetores: [],
   ano: 0, mes: 0, // mes 0-11
   setores: [], set: {}, setor: "", cfg: null,
-  medicos: [], med: {}, fixos: [], plant: {}, trocas: [], log: [], afast: [],
+  medicos: [], med: {}, fixos: [], plant: {}, trocas: [], log: [], afast: [], valores: {},
   eu: "", tab: "escala", carregado: false
 };
 const store = { get(k){ try { return localStorage.getItem(k) || ""; } catch(e) { return ""; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e) {} } };
@@ -845,6 +845,8 @@ async function carregar(){
     S.fixos = D.fixos; S.plant = Object.fromEntries(D.plantoes.map(x => [k(x.setor_id,x.data,x.turno,x.vaga), x]));
     S.trocas = D.trocas; S.log = D.log; S.carregado = true; _fl = feriadosLocais();
     { const r = await sb.rpc("escala_afastamentos", {p_hospital:D.hospital.id}); S.afast = (!r.error && Array.isArray(r.data)) ? r.data : []; }
+    // valores do plantão: o banco só devolve os setores que a pessoa coordena
+    { const r = S.coordSetores.length ? await sb.rpc("escala_valores_listar", {p_hospital:D.hospital.id}) : {}; S.valores = (!r.error && r.data) || {}; }
     lembrarHosp();
     if (trocou) tempoReal();
     try { await carregarExtras(); } catch(_) {}
@@ -1069,9 +1071,10 @@ function statsMes(s){
   diasMes().forEach(d => TURNOS.forEach(t => { for (let v=1; v<=vagas(s,t); v++){
     const e = efetivo(d,t,v,s);
     if (!e.medico) vag.push({d,t,v}); else { if (e.ofertado) ofe.push({d,t,v,m:e.medico});
-      const h = horas[e.medico] ||= {total:0, n:0, M:0, T:0, N:0, fds:0, fer:0};
+      const h = horas[e.medico] ||= {total:0, n:0, M:0, T:0, N:0, fds:0, fer:0, hSem:0, hFds:0, hFer:0};
       h.total += horasTurno(t,s); h.n++; h[t]++;
-      const dw = dowOf(d); if (dw===0 || dw===6) h.fds++; if (feriado(d)) h.fer++; }
+      const dw = dowOf(d), fim = dw===0 || dw===6, fer = !!feriado(d); if (fim) h.fds++; if (fer) h.fer++;
+      h[fer ? "hFer" : fim ? "hFds" : "hSem"] += horasTurno(t,s); } // para o valor: feriado vale mais que fim de semana
   }}));
   return {vag, ofe, horas, futVag: vag.filter(x => x.d >= hoje)};
 }
@@ -1160,16 +1163,92 @@ function renderVagas(){
     ${outrosRep.length ? `<div class="card"><h2>Repasses nos seus outros setores</h2><div class="list">${outrosRep.map(x => lin(x, " · "+esc(nomeSetor(x.s))+" · de "+esc(nome(x.m)))).join("")}</div></div>` : ""}`;
 }
 
-function tabelaHoras(s){
-  const st = statsMes(s);
+/* ---------- valores do plantão (só coordenação e desenvolvedor) ---------- */
+const fmtN = v => Number(v).toLocaleString("pt-BR", {minimumFractionDigits:2, maximumFractionDigits:2});
+const fmtRS = v => "R$ " + fmtN(v);
+const cent = v => Math.round((v + Number.EPSILON) * 100) / 100;
+// aceita "1.500,00", "1500,5", "1500.50" e "R$ 1.500"; devolve NaN se não der para entender
+function lerNum(x){
+  x = String(x).replace(/R\$|%|\s/g, "");
+  if (x.includes(",")) x = x.replace(/\./g, "").replace(",", "."); else if (/^\d{1,3}(\.\d{3})+$/.test(x)) x = x.replace(/\./g, "");
+  return /^\d+(\.\d+)?$/.test(x) ? Number(x) : NaN;
+}
+const veValores = s => ehDev() || S.coordSetores.includes(s);
+// os valores são por 12 horas; turno de 6h recebe metade
+function pagar(h, v){ const bruto = cent((h.hSem*v.semana + h.hFds*v.fds + h.hFer*v.feriado) / 12); return {bruto, liquido: cent(bruto * (1 - v.desconto/100))}; }
+function resumoHoras(s){
+  const st = statsMes(s), v = veValores(s) ? S.valores[s] : null;
   const ids = Object.keys(st.horas).sort((a,b) => st.horas[b].total - st.horas[a].total);
-  const tot = ids.reduce((a,i) => { const h = st.horas[i]; ["total","n","M","T","N","fds","fer"].forEach(x => a[x]+=h[x]); return a; }, {total:0,n:0,M:0,T:0,N:0,fds:0,fer:0});
+  const linhas = ids.map(id => ({id, ...st.horas[id], ...(v ? pagar(st.horas[id], v) : {bruto:0, liquido:0})}));
+  const tot = linhas.reduce((a,h) => { Object.keys(a).forEach(x => a[x] += h[x]); return a; }, {total:0,n:0,M:0,T:0,N:0,fds:0,fer:0,bruto:0,liquido:0});
+  return {st, v, linhas, tot};
+}
+function tabelaHoras(s){
+  const {st, v, linhas, tot} = resumoHoras(s), ve = veValores(s);
   const tn = t => esc(turno(t,s).nome);
-  const media = ids.length ? tot.total/ids.length : 0;
+  const media = linhas.length ? tot.total/linhas.length : 0;
+  const din = h => ve ? `<td class="n">${v ? fmtRS(h.bruto) : "–"}</td><td class="n"><b>${v ? fmtRS(h.liquido) : "–"}</b></td>` : "";
   return `<p class="sub">Soma automática pelas horas de cada turno. Média por médico: <b>${media.toFixed(1)}h</b>. Plantões vagos não entram na soma (${st.vag.length} vagos = ${st.vag.reduce((a,x)=>a+horasTurno(x.t,s),0)}h descobertas).</p>
-    <div class="tblwrap"><table><thead><tr><th>Médico</th><th class="n">Plantões</th><th class="n">${tn("M")}</th><th class="n">${tn("T")}</th><th class="n">${tn("N")}</th><th class="n">Fim de semana</th><th class="n">Feriado</th><th class="n">Horas</th></tr></thead>
-    <tbody>${ids.map(i => { const h = st.horas[i]; return `<tr><td><span class="dot" style="--h:${hue(i)}"></span>${esc(nome(i))}</td><td class="n">${h.n}</td><td class="n">${h.M}</td><td class="n">${h.T}</td><td class="n">${h.N}</td><td class="n">${h.fds}</td><td class="n">${h.fer}</td><td class="n"><b>${h.total}h</b></td></tr>`; }).join("") || `<tr><td colspan="8" class="empty">Ninguém escalado neste mês ainda.</td></tr>`}</tbody>
-    <tfoot><tr><td>Total</td><td class="n">${tot.n}</td><td class="n">${tot.M}</td><td class="n">${tot.T}</td><td class="n">${tot.N}</td><td class="n">${tot.fds}</td><td class="n">${tot.fer}</td><td class="n">${tot.total}h</td></tr></tfoot></table></div>`;
+    ${ve ? `<p class="sub">${v ? `Plantão de 12h: semana <b>${fmtRS(v.semana)}</b> · fim de semana <b>${fmtRS(v.fds)}</b> · feriado <b>${fmtRS(v.feriado)}</b> · desconto <b>${pct(v.desconto)}</b>. Os valores em dinheiro só aparecem para a coordenação e o desenvolvedor.` : `Para ver o bruto e o líquido, informe os valores deste setor em <b>Coordenação → Valores do plantão</b>.`}</p>` : ""}
+    <div class="tblwrap"><table><thead><tr><th>Médico</th><th class="n">Plantões</th><th class="n">${tn("M")}</th><th class="n">${tn("T")}</th><th class="n">${tn("N")}</th><th class="n">Fim de semana</th><th class="n">Feriado</th><th class="n">Horas</th>${ve ? `<th class="n">Valor bruto</th><th class="n">Valor líquido</th>` : ""}</tr></thead>
+    <tbody>${linhas.map(h => `<tr><td><span class="dot" style="--h:${hue(h.id)}"></span>${esc(nome(h.id))}</td><td class="n">${h.n}</td><td class="n">${h.M}</td><td class="n">${h.T}</td><td class="n">${h.N}</td><td class="n">${h.fds}</td><td class="n">${h.fer}</td><td class="n"><b>${h.total}h</b></td>${din(h)}</tr>`).join("") || `<tr><td colspan="${ve ? 10 : 8}" class="empty">Ninguém escalado neste mês ainda.</td></tr>`}</tbody>
+    <tfoot><tr><td>Total</td><td class="n">${tot.n}</td><td class="n">${tot.M}</td><td class="n">${tot.T}</td><td class="n">${tot.N}</td><td class="n">${tot.fds}</td><td class="n">${tot.fer}</td><td class="n">${tot.total}h</td>${din(tot)}</tr></tfoot></table></div>`;
+}
+const pct = v => Number(v).toLocaleString("pt-BR", {maximumFractionDigits:2}) + "%";
+// formulário na aba Coordenação; S.valEd guarda o que está sendo digitado, porque a tela se atualiza sozinha
+function cartaoValores(){
+  const s = S.setor, v = S.valores[s], ed = S.valEd && S.valEd.setor === s ? S.valEd : null;
+  const val = (c, f) => esc(ed ? ed[c] : v ? f(v[c]) : "");
+  const cp = (c, l, ph) => `<label>${l}<input data-val="${c}" required inputmode="decimal" maxlength="14" autocomplete="off" placeholder="${ph}" value="${val(c, c === "desconto" ? x => String(x).replace(".", ",") : fmtN)}"></label>`;
+  return `<div class="card"><h2>Valores do plantão · ${esc(nomeSetor(s))} · ${esc(S.hosp.nome)}</h2><p class="sub">Informe o valor bruto de um plantão de <b>12 horas</b>. Turnos menores são calculados pela proporção das horas (6h = metade). Feriado que cai no fim de semana usa o valor de feriado. O desconto é tirado do bruto para chegar ao líquido.</p>
+    <form class="form" id="fVal">${cp("semana", "Dia de semana (R$)", "0,00")}${cp("fds", "Fim de semana (R$)", "0,00")}${cp("feriado", "Feriado (R$)", "0,00")}${cp("desconto", "Desconto (%)", "0")}<button class="btn primary">Salvar valores</button></form></div>`;
+}
+document.addEventListener("input", ev => { const f = ev.target.closest("#fVal"); if (f) S.valEd = {setor:S.setor, ...Object.fromEntries([...f.querySelectorAll("[data-val]")].map(i => [i.dataset.val, i.value]))}; });
+async function salvarValores(f){
+  const s = S.setor, n = Object.fromEntries([...f.querySelectorAll("[data-val]")].map(i => [i.dataset.val, lerNum(i.value)]));
+  if ([n.semana, n.fds, n.feriado].some(x => !(x >= 0))) return toast("Confira os valores. Exemplo: 1.500,00");
+  if (!(n.desconto >= 0 && n.desconto <= 100)) return toast("O desconto deve ser uma porcentagem de 0 a 100.");
+  S.valEd = {setor:s, ...Object.fromEntries([...f.querySelectorAll("[data-val]")].map(i => [i.dataset.val, i.value]))};
+  const { error } = await sb.rpc("escala_valores_salvar", {p_setor:s, p_semana:n.semana, p_fds:n.fds, p_feriado:n.feriado, p_desconto:n.desconto});
+  if (error) return toast(/could not find the function/i.test(error.message) ? "Função ainda não ativada no banco. Em breve." : error.message);
+  S.valEd = null; toast("Valores salvos. O bruto e o líquido já aparecem na aba Horas."); await carregar();
+}
+// relatório em Excel com a mesma lista da aba Horas + CRM e telefone
+async function xlsxHoras(s){
+  await carregarJSZip();
+  const {v, linhas, tot} = resumoHoras(s), xe = x => String(x).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const L = "ABCDEFGHIJKL", tx = (c,r,st,x) => `<c r="${L[c]}${r}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xe(x)}</t></is></c>`, nu = (c,r,st,x) => `<c r="${L[c]}${r}" s="${st}"><v>${x}</v></c>`;
+  // estilos: 1 título, 2 texto, 3 cabeçalho, 4 texto com borda, 5 número, 6 dinheiro, 7..9 total (texto, número, dinheiro)
+  const campos = ["n","M","T","N","fds","fer","total","bruto","liquido"];
+  const cab = ["Médico","CRM","Telefone","Plantões",turno("M",s).nome,turno("T",s).nome,turno("N",s).nome,"Fim de semana","Feriado","Horas","Valor bruto","Valor líquido"];
+  const rows = [`<row r="1" ht="22" customHeight="1">${tx(0,1,1,`Relatório de plantões · ${S.hosp.nome} · ${nomeSetor(s)} · ${MESES[S.mes]} ${S.ano}`)}</row>`,
+    `<row r="2">${tx(0,2,2,`Plantão de 12h: semana ${fmtRS(v.semana)} · fim de semana ${fmtRS(v.fds)} · feriado ${fmtRS(v.feriado)} · desconto ${pct(v.desconto)}. Gerado em ${new Date().toLocaleDateString("pt-BR")}.`)}</row>`,
+    `<row r="4" ht="20" customHeight="1">${cab.map((x,c) => tx(c,4,3,x)).join("")}</row>`];
+  linhas.forEach((h,i) => { const r = i + 5, m = S.med[h.id] || {};
+    rows.push(`<row r="${r}">${tx(0,r,4,nome(h.id))}${tx(1,r,4,m.crm || "")}${tx(2,r,4,m.telefone || "")}${campos.map((x,j) => nu(j+3, r, j > 6 ? 6 : 5, h[x])).join("")}</row>`); });
+  const u = linhas.length + 4, r = u + 1;
+  rows.push(`<row r="${r}">${tx(0,r,7,"Total")}${tx(1,r,7,"")}${tx(2,r,7,"")}${campos.map((x,j) => `<c r="${L[j+3]}${r}" s="${j > 6 ? 9 : 8}"><f>SUM(${L[j+3]}5:${L[j+3]}${u})</f><v>${j > 6 ? cent(tot[x]) : tot[x]}</v></c>`).join("")}</row>`);
+  const larg = [38,12,18,10,9,9,9,15,10,9,16,16], H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main", RL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", PK = "http://schemas.openxmlformats.org/package/2006";
+  const bd = '<border><left style="thin"><color rgb="FFD5DCE3"/></left><right style="thin"><color rgb="FFD5DCE3"/></right><top style="thin"><color rgb="FFD5DCE3"/></top><bottom style="thin"><color rgb="FFD5DCE3"/></bottom><diagonal/></border>';
+  const xf = (num, font, fill, b, al) => `<xf numFmtId="${num}" fontId="${font}" fillId="${fill}" borderId="${b}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"${al ? ` horizontal="${al}"` : ""}/></xf>`;
+  const z = new JSZip();
+  z.file("[Content_Types].xml", `${H}<Types xmlns="${PK}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`);
+  z.file("_rels/.rels", `${H}<Relationships xmlns="${PK}/relationships"><Relationship Id="rId1" Type="${RL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
+  z.file("xl/_rels/workbook.xml.rels", `${H}<Relationships xmlns="${PK}/relationships"><Relationship Id="rId1" Type="${RL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${RL}/styles" Target="styles.xml"/></Relationships>`);
+  z.file("xl/workbook.xml", `${H}<workbook xmlns="${NS}" xmlns:r="${RL}"><sheets><sheet name="Plantões" sheetId="1" r:id="rId1"/></sheets></workbook>`);
+  z.file("xl/styles.xml", `${H}<styleSheet xmlns="${NS}"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;R$&quot;\\ #,##0.00"/></numFmts><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2F4B8F"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE9EDF6"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${bd}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="10"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(0,1,0,0)}${xf(0,0,0,0)}${xf(0,2,2,1,"center")}${xf(49,0,0,1)}${xf(0,0,0,1)}${xf(164,0,0,1)}${xf(0,3,3,1)}${xf(0,3,3,1)}${xf(164,3,3,1)}</cellXfs></styleSheet>`);
+  z.file("xl/worksheets/sheet1.xml", `${H}<worksheet xmlns="${NS}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="4" topLeftCell="A5" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${larg.map((w,i) => `<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows.join("")}</sheetData><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`);
+  return z.generateAsync({type:"blob", mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", compression:"DEFLATE"});
+}
+async function exportarHoras(b){
+  const s = S.setor; if (!s || !veValores(s)) return;
+  if (!S.valores[s]) return toast("Antes de exportar, informe os valores deste setor em Coordenação → Valores do plantão.");
+  b.disabled = true;
+  try {
+    const nomeArq = `relatorio-plantoes-${semAcento(S.hosp.nome + "-" + nomeSetor(s)).replace(/[^\w]+/g, "-")}-${semAcento(MESES[S.mes])}-${S.ano}.xlsx`, blob = await xlsxHoras(s);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nomeArq; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast("Relatório baixado.");
+  } catch(e) { toast(e.message || "Não consegui gerar o relatório."); } finally { b.disabled = false; }
 }
 function renderHoras(){
   const ss = setoresAtivos();
@@ -1183,7 +1262,8 @@ function renderHoras(){
       <div class="tblwrap"><table><thead><tr><th>Médico</th>${ss.map(x => `<th class="n">${esc(x.nome)}</th>`).join("")}<th class="n">Total</th></tr></thead>
       <tbody>${ids.map(i => `<tr><td><span class="dot" style="--h:${hue(i)}"></span>${esc(nome(i))}</td>${ss.map(x => `<td class="n">${porSetor[x.id][i] ? porSetor[x.id][i].total+"h" : "–"}</td>`).join("")}<td class="n"><b>${totalDe(i)}h</b></td></tr>`).join("") || `<tr><td class="empty" colspan="${ss.length+2}">Ninguém escalado ainda.</td></tr>`}</tbody></table></div></div>`;
   }
-  $("p-horas").innerHTML = `<div class="card"><h2>Horas · ${esc(nomeSetor(S.setor))} · ${MESES[S.mes]} ${S.ano}</h2>${tabelaHoras(S.setor)}</div>${geral}`;
+  $("p-horas").innerHTML = `<div class="card"><h2>Horas · ${esc(nomeSetor(S.setor))} · ${MESES[S.mes]} ${S.ano}</h2>${tabelaHoras(S.setor)}${veValores(S.setor) ? `<div style="margin-top:14px"><button class="btn primary" id="expHoras">Exportar relatório (Excel)</button></div>` : ""}</div>${geral}`;
+  if ($("expHoras")) $("expHoras").onclick = ev => exportarHoras(ev.currentTarget);
 }
 
 function renderTrocas(){
@@ -1322,6 +1402,7 @@ function renderCoord(){
       <button class="btn small" data-afast="${m.id}">Informar afastamento</button><button class="btn small" data-ed="${m.id}">Editar</button><button class="btn small ${m.ativo?"danger":""}" data-at="${m.id}">${m.ativo?"Desativar":"Reativar"}</button><button class="btn small danger" data-delmed="${m.id}">Excluir</button></div>`).join("") || `<div class="empty">Cadastre o primeiro médico acima.</div>`}</div></div>
 
   ${temSetor ? `
+  ${cartaoValores()}
 
   <div class="card"><h2>Turnos e vagas · ${esc(nomeSetor(S.setor))}</h2><p class="sub">As horas de cada turno são usadas na soma de horas.</p>
     <form id="fCfg"><div class="form" style="margin-bottom:10px"><label>Nome do setor<input id="cSetor" value="${esc(nomeSetor(S.setor))}" required maxlength="80" ${ehDev() ? "" : 'readonly title="Só o desenvolvedor renomeia setores"'}></label><span class="vlbl">Plantonistas em cada turno:</span>${selVagas("cV", S.setor)}</div>
@@ -1656,8 +1737,11 @@ function xmlPagamento(I){
   const shared = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${nRef}" uniqueCount="${sst.length}">${sst.map(x => `<si>${x}</si>`).join("")}</sst>`;
   return { sheet, shared };
 }
-async function xlsxPagamento(I){
+async function carregarJSZip(){
   if (!window.JSZip) await new Promise((ok, erro) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"; s.onload = ok; s.onerror = () => erro(new Error("Não consegui carregar o gerador de Excel. Confira a internet.")); document.head.append(s); });
+}
+async function xlsxPagamento(I){
+  await carregarJSZip();
   const resp = await fetch("modelo-pagamento.xlsx", {cache:"no-cache"}); if (!resp.ok) throw new Error("Modelo da planilha não encontrado.");
   const zip = await JSZip.loadAsync(await resp.arrayBuffer()), x = xmlPagamento(I);
   zip.file("xl/worksheets/sheet1.xml", x.sheet); zip.file("xl/sharedStrings.xml", x.shared);
@@ -1918,7 +2002,7 @@ function editarMed(m){
     if (await rpc("escala_salvar_medico", {p_hospital:S.hosp.id, p_id:m.id, p_nome:$("eNome").value, p_crm:$("eCrm").value, p_rqe:$("eRqe").value, p_especialidade:$("eEsp").value, p_telefone:$("eTel").value, p_setores:setores, p_ativo:m.ativo, p_por:por()}, "Dados salvos.")) $("dlg").close(); };
 }
 document.addEventListener("submit", async ev => {
-  const f = ev.target; if (!["fMed","fCfg","fFer","fSetor","fLogin","fConvite","fHosp","fHospNovo","fRenH","fCadastro","fEsqueci","fNovaSenha","fCoordDev","fEmailDev"].includes(f.id) && !f.classList.contains("fSetorDev")) return; ev.preventDefault();
+  const f = ev.target; if (!["fMed","fVal","fCfg","fFer","fSetor","fLogin","fConvite","fHosp","fHospNovo","fRenH","fCadastro","fEsqueci","fNovaSenha","fCoordDev","fEmailDev"].includes(f.id) && !f.classList.contains("fSetorDev")) return; ev.preventDefault();
   const btn = f.querySelector("button:not([type=button])"); if (btn) btn.disabled = true;
   try { await enviarForm(f); } finally { if (btn && btn.isConnected) btn.disabled = false; }
 });
@@ -2015,6 +2099,7 @@ async function enviarForm(f){
     if (typeof id === "string") { irSetor(id); }
   }
   if (f.id === "fMed") { await rpc("escala_salvar_medico", {p_hospital:S.hosp.id, p_id:null, p_nome:$("mNome").value, p_crm:$("mCrm").value, p_rqe:$("mRqe").value, p_especialidade:$("mEsp").value, p_telefone:$("mTel").value, p_setores: $("mSet").value ? [$("mSet").value] : [], p_ativo:true, p_por:por()}, "Médico cadastrado."); }
+  if (f.id === "fVal") return salvarValores(f);
   if (f.id === "fCfg") {
     const x = S.set[S.setor]; const vt = lerVagas("cV"); const dados = {...x.dados, vagas:Math.max(...Object.values(vt)), vagasTurno:vt, turnos:{...x.dados.turnos}};
     TURNOS.forEach(t => dados.turnos[t] = {...dados.turnos[t], inicio:$(`c${t}i`).value, fim:$(`c${t}f`).value, horas:+$(`c${t}h`).value});
