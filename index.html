@@ -1339,7 +1339,9 @@ function renderMinhasHoras(){
     <tbody>${linhas.map(h => lin(h, esc(nomeSetor(h.s)), h.v)).join("") || `<tr><td colspan="10" class="empty">Você não tem plantões neste mês.</td></tr>`}</tbody>
     <tfoot>${lin(tot, "Total", algum)}</tfoot></table></div>
     ${linhas.length ? `<div style="margin-top:14px"><button class="btn primary" id="expHoras">Exportar relatório (Excel)</button></div>` : ""}</div>
-    <div class="card"><h2>Valor do plantão de 12 horas</h2><p class="sub">O valor informado pela coordenação já vem preenchido e não pode ser alterado aqui. Se ela não informou o valor de um setor, você mesmo pode informar quanto recebe e a porcentagem de desconto (por exemplo, a da sua PJ). O valor que você cadastra só aparece para você e só entra nas suas contas.</p>
+    <div class="card"><h2>Valor do plantão de 12 horas</h2><ol class="sub" style="margin:0 0 12px;padding-left:20px;color:var(--muted);font-size:13px;line-height:1.55">
+        <li>O valor cadastrado pela coordenação já vem preenchido e não pode ser alterado.</li>
+        <li style="margin-top:4px">Você pode informar o valor dos seus plantões e a porcentagem que geralmente é descontada, para ajustar o cálculo da sua conta. Os valores que você informa só são vistos por você.</li></ol>
       <div class="list">${setoresAtivos().map(x => { const c = S.valores[x.id], v = meuValor(x.id);
         return `<div class="li"><div class="grow"><b>${esc(x.nome)}</b> <span class="chip">${c ? "valor da coordenação · só leitura" : v ? "informado por você" : "sem valor"}</span>${v ? `<div class="meta">${valTxt(v)}</div>` : ""}</div>${c ? "" : `<button class="btn small ${v ? "" : "primary"}" data-meuvalor="${esc(x.id)}">${v ? "Alterar" : "Informar meu valor"}</button>`}</div>`; }).join("")}</div></div>`}`;
   $("p-horas").querySelectorAll("[data-meuvalor]").forEach(b => b.onclick = () => abrirMeuValor(b.dataset.meuvalor));
