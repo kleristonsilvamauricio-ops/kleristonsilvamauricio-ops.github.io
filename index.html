@@ -713,7 +713,7 @@ const S = {
   conta: null, hosp: null, token: "", setorLegado: "", papel: "", coordSetores: [],
   ano: 0, mes: 0, // mes 0-11
   setores: [], set: {}, setor: "", cfg: null,
-  medicos: [], med: {}, fixos: [], plant: {}, trocas: [], log: [], afast: [], valores: {},
+  medicos: [], med: {}, fixos: [], plant: {}, trocas: [], log: [], afast: [], valores: {}, proprios: {},
   eu: "", tab: "escala", carregado: false
 };
 const store = { get(k){ try { return localStorage.getItem(k) || ""; } catch(e) { return ""; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e) {} } };
@@ -859,8 +859,8 @@ async function carregar(){
     S.trocas = D.trocas; S.log = D.log; S.carregado = true; _fl = feriadosLocais();
     { const r = await sb.rpc("escala_afastamentos", {p_hospital:D.hospital.id}); S.afast = (!r.error && Array.isArray(r.data)) ? r.data : []; }
     // valores do plantão: a coordenação recebe os dos setores que coordena; o plantonista, os dos setores em que trabalha
-    if (soProprio()) { const r = await sb.rpc("escala_meus_valores", {p_hospital:D.hospital.id}), d = (!r.error && r.data) || {}; S.valores = d.valores || {}; S.meuTel = d.telefone || ""; }
-    else { const r = await sb.rpc("escala_valores_listar", {p_hospital:D.hospital.id}); S.valores = (!r.error && r.data) || {}; S.meuTel = ""; }
+    if (soProprio()) { const r = await sb.rpc("escala_meus_valores", {p_hospital:D.hospital.id}), d = (!r.error && r.data) || {}; S.valores = d.valores || {}; S.proprios = d.proprios || {}; S.meuTel = d.telefone || ""; }
+    else { const r = await sb.rpc("escala_valores_listar", {p_hospital:D.hospital.id}); S.valores = (!r.error && r.data) || {}; S.proprios = {}; S.meuTel = ""; }
     lembrarHosp();
     if (trocou) tempoReal();
     try { await carregarExtras(); } catch(_) {}
@@ -1268,10 +1268,14 @@ function cartaoValores(){
     <form class="form" id="fVal">${cp("semana", "Dia de semana (R$)", "0,00")}${cp("fds", "Fim de semana (R$)", "0,00")}${cp("feriado", "Feriado (R$)", "0,00")}${cp("desconto", "Desconto (%)", "0")}<button class="btn primary">Salvar valores</button></form></div>`;
 }
 document.addEventListener("input", ev => { const f = ev.target.closest("#fVal"); if (f) S.valEd = {setor:S.setor, ...Object.fromEntries([...f.querySelectorAll("[data-val]")].map(i => [i.dataset.val, i.value]))}; });
+function lerValores(f){ // devolve null (e avisa) se algo não estiver certo
+  const n = Object.fromEntries([...f.querySelectorAll("[data-val]")].map(i => [i.dataset.val, lerNum(i.value)]));
+  if ([n.semana, n.fds, n.feriado].some(x => !(x >= 0))) { toast("Confira os valores. Exemplo: 1.500,00"); return null; }
+  if (!(n.desconto >= 0 && n.desconto <= 100)) { toast("O desconto deve ser uma porcentagem de 0 a 100."); return null; }
+  return n;
+}
 async function salvarValores(f){
-  const s = S.setor, n = Object.fromEntries([...f.querySelectorAll("[data-val]")].map(i => [i.dataset.val, lerNum(i.value)]));
-  if ([n.semana, n.fds, n.feriado].some(x => !(x >= 0))) return toast("Confira os valores. Exemplo: 1.500,00");
-  if (!(n.desconto >= 0 && n.desconto <= 100)) return toast("O desconto deve ser uma porcentagem de 0 a 100.");
+  const s = S.setor, n = lerValores(f); if (!n) return;
   S.valEd = {setor:s, ...Object.fromEntries([...f.querySelectorAll("[data-val]")].map(i => [i.dataset.val, i.value]))};
   const { error } = await sb.rpc("escala_valores_salvar", {p_setor:s, p_semana:n.semana, p_fds:n.fds, p_feriado:n.feriado, p_desconto:n.desconto});
   if (error) return toast(/could not find the function/i.test(error.message) ? "Função ainda não ativada no banco. Em breve." : error.message);
@@ -1311,12 +1315,14 @@ function relSetor(s){
     txt:["Médico","CRM","Telefone"], larg:[38,12,18], tot, linhas:linhas.map(h => { const m = S.med[h.id] || {}; return {...h, txt:[nome(h.id), m.crm || "", m.telefone || ""]}; })};
 }
 /* plantonista: só as próprias horas, uma linha por setor do hospital e o total do mês */
+// vale o valor da coordenação; onde ela não informou, vale o que o próprio médico cadastrou (ex.: quem recebe por PJ)
+const meuValor = s => S.valores[s] || S.proprios[s] || null;
 function minhasHoras(){
-  const linhas = setoresAtivos().map(x => { const h = statsMes(x.id).horas[S.eu], v = S.valores[x.id] || null; return h && {s:x.id, v, ...h, ...(v ? pagar(h, v) : {bruto:null, liquido:null})}; }).filter(Boolean);
+  const linhas = setoresAtivos().map(x => { const h = statsMes(x.id).horas[S.eu], v = meuValor(x.id); return h && {s:x.id, v, ...h, ...(v ? pagar(h, v) : {bruto:null, liquido:null})}; }).filter(Boolean);
   const tot = linhas.reduce((a,h) => { Object.keys(a).forEach(x => a[x] += h[x] || 0); return a; }, {total:0,n:0,M:0,T:0,N:0,fds:0,fer:0,bruto:0,liquido:0});
   return {linhas, tot, sem:linhas.filter(h => !h.v).map(h => nomeSetor(h.s))};
 }
-function avisoSem(sem){ return sem.length ? `A coordenação ainda não informou o valor do plantão em ${sem.join(", ")}. O total em dinheiro não inclui ${sem.length > 1 ? "esses setores" : "esse setor"}.` : ""; }
+function avisoSem(sem){ return sem.length ? `Falta o valor do plantão em ${sem.join(", ")}. O total em dinheiro não inclui ${sem.length > 1 ? "esses setores" : "esse setor"}.` : ""; }
 function relMeu(){
   const {linhas, tot, sem} = minhasHoras(), m = S.med[S.eu] || {};
   return {titulo:`Meus plantões · ${S.hosp.nome} · ${MESES[S.mes]} ${S.ano}`, sub:[avisoSem(sem), geradoEm()].filter(Boolean).join(" "), nomes:TURNOS.map(t => turno(t).nome),
@@ -1327,14 +1333,31 @@ function renderMinhasHoras(){
   const lin = (h, a, din) => `<tr><td>${a}</td>${["n","M","T","N","fds","fer"].map(x => `<td class="n">${h[x]}</td>`).join("")}<td class="n"><b>${h.total}h</b></td><td class="n">${din ? fmtRS(h.bruto) : "–"}</td><td class="n"><b>${din ? fmtRS(h.liquido) : "–"}</b></td></tr>`;
   $("p-horas").innerHTML = `<div class="card"><h2>Minhas horas · ${esc(S.hosp.nome)} · ${MESES[S.mes]} ${S.ano}</h2>
     ${!S.eu ? `<p class="sub">Sua conta ainda não está ligada a um médico desta escala. Peça à coordenação para ligar.</p></div>` : `
-    <p class="sub">${esc(nome(S.eu))}: seus plantões do mês em todos os seus setores deste hospital, com o valor a receber. Só você, a coordenação e o desenvolvedor veem esta tabela.</p>
-    ${linhas.filter(h => h.v).map(h => `<p class="sub" style="margin-bottom:6px"><b>${esc(nomeSetor(h.s))}</b>, plantão de 12h: ${valTxt(h.v)}</p>`).join("")}
+    <p class="sub">${esc(nome(S.eu))}: seus plantões do mês em todos os seus setores deste hospital, com o valor a receber. Os outros plantonistas não veem esta tabela.</p>
     ${sem.length ? `<p class="sub">${esc(avisoSem(sem))}</p>` : ""}
     <div class="tblwrap"><table><thead><tr><th>Setor</th><th class="n">Plantões</th><th class="n">${tn("M")}</th><th class="n">${tn("T")}</th><th class="n">${tn("N")}</th><th class="n">Fim de semana</th><th class="n">Feriado</th><th class="n">Horas</th><th class="n">Valor bruto</th><th class="n">Valor líquido</th></tr></thead>
     <tbody>${linhas.map(h => lin(h, esc(nomeSetor(h.s)), h.v)).join("") || `<tr><td colspan="10" class="empty">Você não tem plantões neste mês.</td></tr>`}</tbody>
     <tfoot>${lin(tot, "Total", algum)}</tfoot></table></div>
-    ${linhas.length ? `<div style="margin-top:14px"><button class="btn primary" id="expHoras">Exportar relatório (Excel)</button></div>` : ""}</div>`}`;
+    ${linhas.length ? `<div style="margin-top:14px"><button class="btn primary" id="expHoras">Exportar relatório (Excel)</button></div>` : ""}</div>
+    <div class="card"><h2>Valor do plantão de 12 horas</h2><p class="sub">Se a coordenação não informou o valor de um setor, você mesmo pode informar quanto recebe e a porcentagem de desconto (por exemplo, a da sua PJ). O valor que você cadastra só aparece para você e só entra nas suas contas.</p>
+      <div class="list">${setoresAtivos().map(x => { const c = S.valores[x.id], v = meuValor(x.id);
+        return `<div class="li"><div class="grow"><b>${esc(x.nome)}</b> <span class="chip">${c ? "informado pela coordenação" : v ? "informado por você" : "sem valor"}</span>${v ? `<div class="meta">${valTxt(v)}</div>` : ""}</div>${c ? "" : `<button class="btn small ${v ? "" : "primary"}" data-meuvalor="${esc(x.id)}">${v ? "Alterar" : "Informar meu valor"}</button>`}</div>`; }).join("")}</div></div>`}`;
+  $("p-horas").querySelectorAll("[data-meuvalor]").forEach(b => b.onclick = () => abrirMeuValor(b.dataset.meuvalor));
   if ($("expHoras")) $("expHoras").onclick = ev => baixarRelatorio(ev.currentTarget, `meus-plantoes-${S.hosp.nome}`, relMeu);
+}
+function abrirMeuValor(s){
+  const v = S.proprios[s];
+  const cp = (c, l, ph) => `<label>${l}<input data-val="${c}" required inputmode="decimal" maxlength="14" autocomplete="off" placeholder="${ph}" value="${v ? esc(c === "desconto" ? String(v[c]).replace(".", ",") : fmtN(v[c])) : ""}"></label>`;
+  $("sheet").innerHTML = `<h3>Meu valor de plantão · ${esc(nomeSetor(s))}</h3>
+    <p class="sub" style="margin:0 0 10px">Informe o valor bruto de um plantão de <b>12 horas</b>. Turnos menores são calculados pela proporção das horas (6h = metade). Ao mudar o valor, os meses anteriores também são recalculados.</p>
+    <form class="form" id="fMeuVal" style="flex-direction:column;align-items:stretch">${cp("semana", "Dia de semana (R$)", "0,00")}${cp("fds", "Fim de semana (R$)", "0,00")}${cp("feriado", "Feriado (R$)", "0,00")}${cp("desconto", "Desconto (%). Se não houver, coloque 0", "0")}<button class="btn primary">Salvar meu valor</button></form>`;
+  if (!$("dlg").open) $("dlg").showModal();
+  $("fMeuVal").onsubmit = async ev => { ev.preventDefault(); const f = ev.currentTarget, b = f.querySelector("button"), n = lerValores(f); if (!n) return;
+    b.disabled = true;
+    const { error } = await sb.rpc("escala_meu_valor_salvar", {p_setor:s, p_semana:n.semana, p_fds:n.fds, p_feriado:n.feriado, p_desconto:n.desconto});
+    b.disabled = false;
+    if (error) return toast(/could not find the function/i.test(error.message) ? "Função ainda não ativada no banco. Em breve." : error.message);
+    $("dlg").close(); toast("Valor salvo. O bruto e o líquido já foram calculados."); await carregar(); };
 }
 async function baixarRelatorio(b, base, montar){
   b.disabled = true;
