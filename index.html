@@ -1343,7 +1343,7 @@ function renderMinhasHoras(){
         <li>O valor cadastrado pela coordenação já vem preenchido e não pode ser alterado.</li>
         <li style="margin-top:4px">Você pode informar o valor dos seus plantões e a porcentagem que geralmente é descontada, para ajustar o cálculo da sua conta. Os valores que você informa só são vistos por você.</li></ol>
       <div class="list">${setoresAtivos().map(x => { const c = S.valores[x.id], v = meuValor(x.id);
-        return `<div class="li"><div class="grow"><b>${esc(x.nome)}</b> <span class="chip">${c ? "valor da coordenação · só leitura" : v ? "informado por você" : "sem valor"}</span>${v ? `<div class="meta">${valTxt(v)}</div>` : ""}</div>${c ? "" : `<button class="btn small ${v ? "" : "primary"}" data-meuvalor="${esc(x.id)}">${v ? "Alterar" : "Informar meu valor"}</button>`}</div>`; }).join("")}</div></div>`}`;
+        return `<div class="li"><div class="grow"><b>${esc(x.nome)}</b> <span class="chip">${c ? "valor da coordenação · só leitura" : v ? "informado por você" : "sem valor"}</span>${v ? `<div class="meta">${valTxt(v)}</div>` : ""}</div>${c ? "" : `<button class="btn small ${v ? "" : "primary"}" data-meuvalor="${esc(x.id)}">${v ? "Alterar" : "Cadastrar valores"}</button>`}</div>`; }).join("")}</div></div>`}`;
   $("p-horas").querySelectorAll("[data-meuvalor]").forEach(b => b.onclick = () => abrirMeuValor(b.dataset.meuvalor));
   if ($("expHoras")) $("expHoras").onclick = ev => baixarRelatorio(ev.currentTarget, `meus-plantoes-${S.hosp.nome}`, relMeu);
 }
