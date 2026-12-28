@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; font-src data:; connect-src 'none'; frame-src 'self' about:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; font-src data:; connect-src https://fisio-respiratoria-v3.kleristonsilvamauricio.workers.dev; frame-src 'self' about:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Fisioterapia respiratória • V3 · Pacientes e histórico</title>
 <style>
 html,body,iframe{margin:0;border:0;width:100%;height:100%;overflow:hidden}body{font:15px/1.55 system-ui;background:#f5f7fb;color:#303849}iframe{display:block;position:absolute;top:0;left:0;right:0;bottom:0;visibility:hidden}iframe[hidden]{display:none}iframe.lido{visibility:visible}#msg{width:min(420px,85vw);margin:18vh auto}#msg b{display:block;font-size:23px;letter-spacing:-.5px;margin-bottom:10px}
@@ -1216,7 +1216,7 @@ function commit(store,expected,box){
 // V3: the host knows nothing about a chosen directory. Only the user-selected
 // folder receives encrypted snapshots. One slot per browser prevents one
 // machine overwriting an independently edited file written by another.
-const cloudURL="";
+const cloudURL="https://fisio-respiratoria-v3.kleristonsilvamauricio.workers.dev";
 const hasCloud=!!cloudURL&&location.origin==='https://kleristonsilvamauricio-ops.github.io';
 const hasFolder=window.isSecureContext&&typeof window.showDirectoryPicker==='function';
 const randomID=()=>Array.from(randomBytes(16),b=>b.toString(16).padStart(2,'0')).join('');
@@ -1470,11 +1470,12 @@ function startPage(){
  modalUI('home',title('Como quer acessar?','O link abre o protótipo. Só você escolhe onde guardar os dados de teste.')+
  '<div class="actions">'+
  (can&&hasCloud?choice('cloud','cloud','Sincronizar pela internet','Use seu código privado e sua senha em outro aparelho.','accent'):'')+
- (can?choice('folder','sync','Usar em dois computadores','Abra a mesma pasta sincronizada nos dois computadores.',hasCloud?'':'accent'):'')+
+ (location.protocol==='file:'&&cloudURL?'<a class="downloadApp" href="https://kleristonsilvamauricio-ops.github.io/fisioterapia-respiratoria-v2/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Abrir a versão online para sincronizar pela internet</a>':'')+
+ (can?choice('folder','folder','Usar pasta sincronizada','Abra a mesma pasta do OneDrive ou de outro serviço nos dois computadores.',hasCloud?'':'accent'):'')+
  (available?choice('local','local',latest?'Abrir cadastros locais':'Salvar neste navegador',latest?'Continue seus testes locais com a senha já criada.':'Apenas neste perfil, sem sincronização.'):'<p class="caution">Salvamento local indisponível neste navegador. Tente uma janela normal do Chrome ou Edge.</p>')+
  choice('demo','play','Apenas testar sem salvar','Explore o exemplo e descarte o teste ao fechar.')+
  (available&&!latest?action('import','Restaurar backup local','quiet'):'')+
- (location.protocol==='https:'?'<a class="downloadApp" href="./index.html" download="Prototipo_Fisioterapia_Respiratoria_V3.html">Baixar programa em HTML</a>':'')+'</div>');
+ (location.protocol==='https:'?'<a class="downloadApp" href="./index.html" download="Prototipo_Fisioterapia_Respiratoria_V3_Online.html">Baixar programa em HTML</a>':'')+'</div>');
 }
 function localPage(){
  selected=null;latest=localLast;
@@ -1498,7 +1499,7 @@ function folderPage(copy=false){
  if(!hasFolder){
   modalUI('unsupported',title('Pasta indisponível','Abra este link no Chrome ou Edge para computador. Seu navegador atual não oferece acesso de leitura e gravação em pastas.')+actions(backButton()));return
  }
- modalUI('folder',title('Usar em dois computadores',folderText)+
+ modalUI('folder',title('Usar pasta sincronizada',folderText)+
  '<ol class="steps"><li><strong>No primeiro computador</strong>, crie uma pasta vazia em sua área sincronizada e selecione-a aqui.</li><li><strong>No segundo</strong>, aguarde a pasta ser atualizada. Abra este link, escolha a mesma pasta e digite a senha.</li></ol><p class="caution">Edite em um computador por vez. Antes de trocar, confira se o serviço concluiu o envio. Mantenha os arquivos da pasta juntos.</p>'+
  actions(...(!copy?[...(knownDir?[action('dir-known','Reabrir última pasta','primary')]:[]),action('dir-open','Abrir pasta existente',knownDir?'':'primary')]:[]),action('dir-create',copy?'Copiar para pasta vazia':'Criar em pasta vazia',copy?'primary':''),...(!copy&&knownDir?[action('forget','Esquecer atalho da pasta','quiet')]:[]),backButton()));
 }
@@ -1525,12 +1526,89 @@ function chooseFork(i){
 function codeCard(code){
  return '<p class="minor">Código privado do espaço. Guarde-o fora do aplicativo.</p><code class="accessCode">'+code+'</code>'+action('copycode','Copiar código','quiet');
 }
+// Never read a user record or use the credentials entered on this page for a test.
+const probeStampKey='fisio-v3-probe:'+cloudURL;
+let probeStamp=0;
+try{
+ const stamp=Number(sessionStorage.getItem(probeStampKey));
+ if(Number.isSafeInteger(stamp)&&stamp>0&&stamp<=Date.now())probeStamp=stamp;
+}catch{}
+function probeMessage(){
+ return 'Teste concluído em '+datetime(probeStamp)+'. Duas sessões simuladas confirmaram a leitura e a atualização criptografadas. O espaço temporário foi removido.';
+}
+function probeStatus(text,ok=false){
+ const line=el('probeStatus');
+ if(!line)return;
+ line.textContent=text;line.style.color=ok?'#18644f':'#526580';
+ line.scrollIntoView({block:'nearest'});
+}
+async function probeCloud(){
+ if(!hasCloud||active||selected||modeUI!=='cloud'||!el('probeStatus'))return;
+ if(probeStamp)return probeStatus(probeMessage(),true);
+ const clientA={kind:'cloud',code:makeCode()},clientB={...clientA},secret=makeCode();
+ const payload={...emptyVault(),probe:randomID()};
+ let revision=null,first=null,second=null,attempted=false,verified=false,cleared=false,problem='';
+ const report=e=>e.message==='quota'?'A cota de novos espaços foi atingida. Tente mais tarde.':
+   e.message==='verify'?'O conteúdo recebido não corresponde ao enviado.':
+   e.message==='missingCloud'?'O servidor não encontrou o espaço temporário.':
+   e.message==='stale'?'O servidor sinalizou um conflito de versões.':
+   e.name==='AbortError'?'O servidor demorou demais para responder.':
+   e.name==='OperationError'?'Não foi possível decifrar o conteúdo recebido.':
+   'Não foi possível confirmar a comunicação com o servidor. Verifique a conexão.';
+ try{
+  probeStatus('Criando um espaço temporário sem dados de pacientes…');
+  const salt=base64(randomBytes(16));
+  first=await seal(JSON.stringify(payload),{salt,key:await makeKey(secret,salt)});
+  attempted=true;
+  revision=(await writeActive(null,first,clientA)).revision;
+  probeStatus('Abrindo o espaço em uma segunda sessão simulada…');
+  const read=await readActive(clientB),decoded=await unseal(read.box,secret);
+  if(read.revision!==revision||JSON.stringify(decoded.data)!==JSON.stringify(payload))throw Error('verify');
+  decoded.data.probe=randomID();
+  second=await seal(JSON.stringify(decoded.data),decoded.keys);
+  const next=await writeActive(read.revision,second,clientB);
+  if(next.revision===revision)throw Error('verify');
+  revision=next.revision;
+  probeStatus('Conferindo a alteração na primeira sessão…');
+  const final=await readActive(clientA);
+  if(final.revision!==revision||JSON.stringify((await unseal(final.box,secret)).data)!==JSON.stringify(decoded.data))throw Error('verify');
+  verified=true;
+ }catch(e){
+  if(!revision&&['stale','quota','limit'].includes(e.message))attempted=false;
+  problem=report(e);
+ }finally{
+  if(attempted)try{
+   probeStatus('Removendo o espaço de teste…');
+   // A lost response may leave the server one revision ahead of the client.
+   if(revision)try{await api(clientA,'delete',revision)}catch(e){
+    if(e.message!=='stale'||!second||verified)throw e;
+    revision=null;
+   }
+   if(!revision){
+    const stored=await readActive(clientA);
+    if(stored.box.cipher!==first.cipher&&stored.box.cipher!==second?.cipher)throw Error('verify');
+    await api(clientA,'delete',stored.revision);
+   }
+   await otherRevision(clientA);
+  }catch(e){cleared=e.message==='missingCloud';if(!cleared&&!problem)problem=report(e)}
+ }
+ if(!verified||!cleared){
+  probeStatus('Teste não concluído. Nenhum cadastro foi usado.');
+  notice((problem+' '+(attempted&&!cleared?'Não foi possível confirmar a remoção da simulação.':'')).trim());return;
+ }
+ probeStamp=Date.now();
+ try{sessionStorage.setItem(probeStampKey,String(probeStamp))}catch{}
+ gate.querySelector('[data-save="cloud-test"]')?.remove();
+ probeStatus(probeMessage(),true);
+}
 function cloudPage(copy=false){
  if(!hasCloud)return;
  modalUI('cloud',title('Sincronizar pela internet',cloudText)+
  '<p class="caution">Somente simulações. Nenhuma informação real de pacientes. Os dados são criptografados antes do envio. Utilize um aparelho por vez.</p>'+
  (copy?'':'<label for="pair">Código privado</label><input id="pair" type="text" spellcheck="false" autocomplete="off" placeholder="Cole o código do primeiro aparelho">')+
- actions(...(copy?[]:[action('cloud-open','Abrir meu espaço','primary')]),action('cloud-create',copy?'Criar com estes dados':'Criar novo espaço',copy?'primary':''),backButton()));
+ actions(...(copy?[]:[action('cloud-open','Abrir meu espaço','primary')]),action('cloud-create',copy?'Criar com estes dados':'Criar novo espaço',copy?'primary':''),
+ ...(copy?[]:[probeStamp?'':action('cloud-test','Testar sincronização','quiet'),
+ '<p id="probeStatus" class="minor" role="status" aria-live="polite">'+(probeStamp?probeMessage():'O teste usa um espaço temporário da cota diária e o remove ao terminar.')+'</p>']),backButton()));
 }
 async function syncAction(a){
  if(a==='home'){selected=null;latest=localLast;return startPage()}
@@ -1555,6 +1633,7 @@ async function syncAction(a){
  }
  if(!hasCloud)return;
  if(a==='cloud')return cloudPage(active);
+ if(a==='cloud-test')return probeCloud();
  if(a==='cloud-create'){selected={kind:'cloud',code:makeCode()};createPage();return}
  if(a==='cloud-open'){
   const code=el('pair').value.trim();
