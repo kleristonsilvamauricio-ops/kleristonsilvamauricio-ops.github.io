@@ -1,0 +1,3 @@
+Tesseract.js 5.1.1, tesseract.js-core e os dados de idioma "eng" (4.0.0_best_int) são distribuídos sob a licença Apache 2.0.
+https://github.com/naptha/tesseract.js
+Arquivos copiados sem alteração do pacote npm oficial; eng-data.js contém o arquivo eng.traineddata.gz codificado em base64.

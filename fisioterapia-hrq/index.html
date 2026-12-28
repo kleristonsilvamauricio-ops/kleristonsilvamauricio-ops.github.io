@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fisioterapia HRQ premium</title>
+<meta name="claude:search" content="Protótipo de sistema de fisioterapia hospitalar com três setores: UCIN, Pediatria e Adulto. Mostra um mapa de leitos com linha de respiração animada, escada de suporte ventilatório, avaliação inicial, evolução respiratória e motora com texto gerado ao vivo, leitura da tela do ventilador por foto, módulo de obstetrícia, documentos para impressão, gráficos de tendência, passagem de plantão SBAR e indicadores de atendimento. Usa apenas pacientes fictícios de exemplo, com tema claro e escuro.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237650C8'/%3E%3Cpath d='M4 17h6l3-8 5 15 4-11 2 4h4' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-sector="ucin">
+<div id="app" class="app">
+  <nav class="rail" aria-label="Áreas do sistema">
+    <a class="mark" href="#painel" aria-label="Fisioterapia HRQ, ir para o painel">
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M3 17h6l3-8 5 15 4-11 2 4h6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+    <div class="rail-links" id="railLinks"></div>
+    <div class="rail-foot" id="railFoot"></div>
+  </nav>
+
+  <div class="stage">
+    <header class="top">
+      <div class="top-brand">
+        <strong>Fisioterapia</strong>
+        <span>Hospital Regional de Queimadas</span>
+      </div>
+      <div class="sectors" id="sectors" role="tablist" aria-label="Setor"></div>
+      <button class="search" id="openPalette" type="button">
+        <span class="search-ico" aria-hidden="true"></span>
+        <span>Buscar paciente ou ação</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      <div class="top-meta" id="topMeta"></div>
+    </header>
+    <p class="demo-note">Pacientes fictícios de exemplo. Não registre dados reais neste protótipo.</p>
+    <main id="view" tabindex="-1"></main>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
+<div id="tip" class="tip" hidden></div>
+<input type="file" id="bkFile" accept=".json,application/json" hidden aria-label="Arquivo de backup">
+<input type="file" id="scanFile" accept="image/*" hidden aria-label="Foto da tela do ventilador">
+
+<script src="seed.js"></script>
+<script src="app.js"></script>
+<script src="motor.js"></script>
+<script src="extra.js"></script>
+<script src="vent.js"></script>
+</body>
+</html>
