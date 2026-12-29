@@ -1556,7 +1556,7 @@ function renderDev(){
   const checks = sel => P.hospitais.map(h => `<fieldset style="border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin:0"><legend style="font-size:13px;font-weight:600">${esc(h.nome)}</legend><div class="checks">${h.setores.map(x => `<label><input type="checkbox" name="dcSet" value="${x.id}" ${sel.includes(x.id) ? "checked" : ""}> ${esc(x.nome)}</label>`).join("") || `<span class="note">Sem setores</span>`}</div></fieldset>`).join("") || `<span class="note">Crie um hospital e um setor primeiro.</span>`;
   const ed = S.devEdCoord ? P.usuarios.find(u => u.id === S.devEdCoord) : null;
   $("p-dev").innerHTML = `
-  <div class="card"><h2>Hospitais e setores</h2><p class="sub">Só o desenvolvedor cadastra, renomeia, desativa e exclui hospitais e setores. Cada setor tem um link próprio para os plantonistas.</p>
+  <div class="card"><h2>Hospitais e setores</h2><p class="sub">Só o desenvolvedor cadastra, renomeia, desativa e exclui hospitais e setores. Cada setor tem um link próprio para os plantonistas e um código próprio, que mostra a escala dele no Ninari.</p>
     <form class="form" id="fHosp"><label>Nome do novo hospital<input id="hNome" required maxlength="80" placeholder="Hospital São Lucas"></label><button class="btn primary">Criar hospital</button></form>
     ${P.hospitais.map((h, i) => `<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:12px">
       <div class="li" style="border:0;padding:0"><div class="grow"><b style="font-size:15px">${esc(h.nome)}</b>${h.id === (S.hosp && S.hosp.id) ? ' <span class="tag">aberto agora</span>' : ""}${h.ativo ? "" : ' <span class="tag">desativado</span>'}</div>
@@ -1564,7 +1564,7 @@ function renderDev(){
       <div class="list" style="margin-top:6px">${h.setores.map(x => `<div class="li"><div class="grow"><b>${esc(x.nome)}</b>${x.ativo ? "" : ' <span class="tag">arquivado</span>'}
           <div class="meta">Coordenador: ${x.coords.length ? x.coords.map(u => `${esc(u.nome)} <button class="linkbtn" title="Tirar deste setor" data-desvinc="${u.id}|${x.id}">✕</button>`).join(", ") : "<b>nenhum</b>"}</div></div>
         <select data-trocacoord="${x.id}" aria-label="Trocar coordenador" style="padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);max-width:190px"><option value="">${x.coords.length ? "Trocar coordenador…" : "Definir coordenador…"}</option>${coords.filter(u => u.status === "aprovado").map(u => `<option value="${u.id}">${esc(u.nome)}</option>`).join("")}</select>
-        <button class="btn small" data-dcopy="${esc(h.token)}|${x.id}">Copiar link</button><button class="btn small" data-dsetedit="${x.id}">Editar</button><button class="btn small ${x.ativo ? "danger" : ""}" data-dsetarq="${x.id}">${x.ativo ? "Arquivar" : "Reativar"}</button><button class="btn small danger" data-dsetdel="${x.id}">Excluir</button></div>`).join("") || `<div class="empty">Nenhum setor neste hospital.</div>`}</div>
+        <button class="btn small" data-dcopy="${esc(h.token)}|${x.id}">Copiar link</button>${h.ativo && x.ativo ? `<button class="btn small" data-dcodigo="${x.id}">Código do Ninari</button>` : ""}<button class="btn small" data-dsetedit="${x.id}">Editar</button><button class="btn small ${x.ativo ? "danger" : ""}" data-dsetarq="${x.id}">${x.ativo ? "Arquivar" : "Reativar"}</button><button class="btn small danger" data-dsetdel="${x.id}">Excluir</button></div>`).join("") || `<div class="empty">Nenhum setor neste hospital.</div>`}</div>
       <form class="form fSetorDev" data-h="${h.id}" data-i="${i}" style="margin-top:8px"><label>Novo setor<input name="nome" required maxlength="80" placeholder="UTI Adulto"></label><span class="vlbl">Plantonistas por turno:</span>${selVagas("dv" + i + "_")}<button class="btn">Criar setor</button></form></div>`).join("")}</div>
 
   <div class="card"><h2>Coordenadores</h2><p class="sub">Escolha um login (ou use o e-mail da pessoa) e marque os setores. Se a conta é nova, aparece um link para ela criar a senha (mande pelo WhatsApp). Para trocar o coordenador de um setor, use "Trocar coordenador…" na lista acima.</p>
@@ -1593,6 +1593,51 @@ async function carregarExtras(){
   const b = $("bCad"); b.textContent = n; b.hidden = !n;
 }
 async function devRecarregar(msg){ if (msg) toast(msg); await carregarConta(); await carregar(); }
+
+/* código que liga um setor ao Ninari. Vale como senha: só existe na janela aberta, nunca no aparelho, no endereço ou no console */
+async function codigoNinari(x, novo, aviso, antes){ // x: id, nome e hosp do setor. antes: numa troca, a data do código que valia
+  janelaCodigo(x, `<p class="note" role="status" style="margin:0">${novo ? "Criando outro código…" : "Buscando o código…"}</p>`);
+  const espera = $("sheet").firstElementChild;
+  const { data, error } = await sb.rpc("escala_dev_codigo", {p_setor:x.id, p_novo:!!novo});
+  // a resposta que demora não toma a janela de outra coisa. A da troca aparece sempre: o código que valia parou de valer
+  if (!novo && !(espera.isConnected && $("dlg").open)) return;
+  const semFuncao = error && (error.code === "PGRST202" || /could not find the function/i.test(error.message));
+  if (error && antes && !semFuncao && error.code !== "P0001") { // a troca pode ter sido feita, e só a resposta se perdeu
+    janelaCodigo(x, `<div class="errbox">Não sei se o código foi trocado. Se foi, o anterior já não vale no Ninari. Verifique a internet, ou saia e entre de novo, e confira.</div>
+    <div><button class="btn primary" type="button" id="cnConferir">Conferir agora</button></div>`);
+    $("cnConferir").onclick = () => codigoNinari(x, false, "", antes);
+    return;
+  }
+  if (antes && !error) aviso = data.criado_em === antes ? "O código não foi trocado. O atual continua valendo." : "Código novo criado. O anterior parou de valer.";
+  mostrarCodigo(x, data, aviso,
+    !error ? "" : semFuncao ? "O código do Ninari ainda não foi ativado no banco da escala. O resto do programa funciona normalmente."
+      : error.code === "P0001" ? error.message : "Não foi possível buscar o código. Verifique a internet, ou saia e entre de novo.");
+}
+function janelaCodigo(x, html){
+  $("sheet").innerHTML = `<div><h3>Código do Ninari</h3><div class="when">${esc(x.nome)} · ${esc(x.hosp)}</div></div>${html}`;
+  if (!$("dlg").open) $("dlg").showModal();
+}
+function mostrarCodigo(x, r, aviso, erro){
+  janelaCodigo(x, `${aviso ? `<div class="okbox">${esc(aviso)}</div>` : ""}
+    ${erro ? `<div class="errbox">${esc(erro)}</div>` : r.codigo ? `<div class="linkbox"><code id="cnCodigo">${esc(r.codigo)}</code></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn primary" type="button" id="cnCopiar">Copiar código</button><span class="note" id="cnMsg" role="status"></span></div>
+    <p class="note" style="margin:0">No Ninari: <b>Instituições</b>, <b>Gerenciar</b>, aba <b>Instituição</b>, quadro <b>Escala Médica</b>. Cole o código e ligue.</p>
+    <p class="note" style="margin:0">Este código vale como senha de leitura da escala deste setor. Mande só para quem vai ligar.</p>`
+    : `<p class="note" style="margin:0">Este setor já tem um código, criado em <b>${new Date(r.criado_em).toLocaleDateString("pt-BR")}</b>, antes desta tela. Ele não ficou guardado, por isso não aparece aqui.</p>
+    <p class="note" style="margin:0">Se a escala já está ligada no Ninari, não precisa de outro.</p>`}
+    ${erro ? "" : `<div><button class="linkbtn" type="button" id="cnNovo">Criar outro código</button></div>`}`);
+  if (erro) return;
+  if (r.codigo) {
+    $("cnCodigo").onclick = () => getSelection().selectAllChildren($("cnCodigo"));
+    // o iPhone só copia dentro do toque: o código já está aqui, sem esperar o servidor
+    $("cnCopiar").onclick = async () => { const deu = await copiar(r.codigo, "Código copiado."); if ($("cnMsg")) $("cnMsg").textContent = deu ? "Código copiado." : "Não consegui copiar. Toque no código e copie."; };
+  }
+  $("cnNovo").onclick = () => {
+    confirmar("Criar outro código", `O código atual de <b>${esc(x.nome)}</b> (${esc(x.hosp)}) <b>para de valer na hora</b> em todos os hospitais do Ninari que o usam. Cada um precisa colar o código novo: até lá, os médicos deles não veem a escala.`, "Criar outro código");
+    $("cfNao").onclick = () => mostrarCodigo(x, r);
+    $("cfSim").onclick = () => codigoNinari(x, true, "", r.criado_em);
+  };
+}
 
 /* ---------- folha de ações de um plantão ---------- */
 function abrir(d,t,v){
@@ -1929,7 +1974,17 @@ function abrirPagamento(){
     } catch(e) { toast(e.message || "Não consegui gerar a planilha."); }
     finally { b.disabled = false; } };
 }
-async function copiar(txt, ok){ try { await navigator.clipboard.writeText(txt); toast(ok); } catch(e) { const ta = document.createElement("textarea"); ta.value = txt; document.body.append(ta); ta.select(); try { document.execCommand("copy"); toast(ok); } catch(_) { toast("Não consegui copiar. Selecione e copie manualmente."); } ta.remove(); } }
+async function copiar(txt, ok){
+  let deu = true;
+  try { await navigator.clipboard.writeText(txt); }
+  catch(e) { // jeito antigo: com a janela aberta, o que está fora dela não pode ser selecionado
+    const ta = document.createElement("textarea"); ta.value = txt; ($("dlg").open ? $("sheet") : document.body).append(ta); ta.focus(); ta.select();
+    try { deu = document.execCommand("copy"); } catch(_) { deu = false; }
+    ta.remove();
+  }
+  toast(deu ? ok : "Não consegui copiar. Selecione e copie manualmente.");
+  return deu;
+}
 
 /* "só meus plantões": médico do usuário logado (pelo vínculo da conta; se não houver, pelo nome da conta) */
 function meuMedico(){
@@ -1984,7 +2039,7 @@ document.querySelectorAll("[data-video]").forEach(b => b.onclick = () => {
   $("dlg").classList.add("dlg-video");
   if (!$("dlg").open) $("dlg").showModal();
 });
-$("dlg").addEventListener("close", () => { $("dlg").classList.remove("dlg-video"); $("sheet").querySelectorAll("video").forEach(v => { v.pause(); v.removeAttribute("src"); v.load(); }); });
+$("dlg").addEventListener("close", () => { $("dlg").classList.remove("dlg-video"); $("sheet").querySelectorAll("video").forEach(v => { v.pause(); v.removeAttribute("src"); v.load(); }); if ($("cnCodigo")) $("sheet").innerHTML = ""; });
 function irSetor(id){
   S.setor = id; S.cfg = cfgDe(id);
   const u = new URL(location.href); u.search = "?h=" + S.token + "&setor=" + id; history.replaceState(null, "", u.toString());
@@ -2072,6 +2127,7 @@ document.addEventListener("click", async ev => {
   const dvc = ev.target.closest("[data-desvinc]"); if (dvc) { const [u, st] = dvc.dataset.desvinc.split("|"); const { error } = await sb.rpc("escala_dev_vincular", {p_user:u, p_setor:st, p_vincular:false}); if (error) return toast(error.message); return devRecarregar("Coordenador retirado do setor."); }
   const hat = ev.target.closest("[data-hativo]"); if (hat) { const h = S.devp.hospitais.find(x => x.id === hat.dataset.hativo); const { error } = await sb.rpc("escala_salvar_hospital", {p_id:h.id, p_nome:h.nome, p_ativo:!h.ativo}); if (error) return toast(error.message); return devRecarregar(h.ativo ? "Hospital desativado." : "Hospital reativado."); }
   const dcp = ev.target.closest("[data-dcopy]"); if (dcp) { const [tk, st] = dcp.dataset.dcopy.split("|"); return copiar(linkHosp(tk, st), `Link de ${devSetor(st).nome} copiado.`); }
+  const dcn = ev.target.closest("[data-dcodigo]"); if (dcn) return codigoNinari(devSetor(dcn.dataset.dcodigo));
   const dse = ev.target.closest("[data-dsetedit]"); if (dse) { editarSetor(devSetor(dse.dataset.dsetedit)); return; }
   const dsa = ev.target.closest("[data-dsetarq]"); if (dsa) { const x = devSetor(dsa.dataset.dsetarq); const { error } = await sb.rpc("escala_salvar_setor", {p_hospital:x.hid, p_id:x.id, p_nome:x.nome, p_dados:x.dados, p_ativo:!x.ativo, p_por:por()}); if (error) return toast(error.message); return devRecarregar(x.ativo ? "Setor arquivado." : "Setor reativado."); }
   const dsd = ev.target.closest("[data-dsetdel]"); if (dsd) { const x = devSetor(dsd.dataset.dsetdel);
@@ -2223,9 +2279,14 @@ async function enviarForm(f){
   }
   if (f.classList.contains("fSetorDev")) {
     const dados = JSON.parse(JSON.stringify(MODELO)); dados.vagasTurno = lerVagas("dv" + f.dataset.i + "_"); dados.vagas = Math.max(...Object.values(dados.vagasTurno));
-    const { error } = await sb.rpc("escala_salvar_setor", {p_hospital:f.dataset.h, p_id:null, p_nome:f.elements.nome.value, p_dados:dados, p_ativo:true, p_por:por()});
+    const h = S.devp.hospitais.find(y => y.id === f.dataset.h), nm = f.elements.nome.value.trim();
+    const { data:id, error } = await sb.rpc("escala_salvar_setor", {p_hospital:h.id, p_id:null, p_nome:nm, p_dados:dados, p_ativo:true, p_por:por()});
     if (error) return toast(error.message);
-    return devRecarregar("Setor criado. Agora defina o coordenador e cadastre os médicos.");
+    const ok = "Setor criado. Agora defina o coordenador e cadastre os médicos.";
+    await devRecarregar(ok);
+    // em hospital desativado o código não funciona. E se outra janela já foi aberta, ela fica: o código está no botão do setor
+    if (h.ativo && !$("dlg").open) await codigoNinari({id, nome:nm, hosp:h.nome}, false, ok);
+    return;
   }
   if (f.id === "fHosp" || f.id === "fHospNovo") {
     const nm = $(f.id === "fHosp" ? "hNome" : "hnNome").value;
